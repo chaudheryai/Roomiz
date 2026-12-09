@@ -1,10 +1,13 @@
-# Two-minute investor demo script
+# Two-and-a-half-minute investor demo script
 
-1. **Intro (15 seconds)** — “Roomiz is a concierge roommate-finding concept. Students can try the free questionnaire, then pay for our team to perform the search and coordinate introductions.”
-2. **Questionnaire (25 seconds)** — Open the Interactive Prototype. Set housing to **UCR residence hall**, choose bedtime, cleanliness, noise and top priorities. Explain that the actual service would use this information to guide candidate sourcing.
-3. **Candidate shortlist (30 seconds)** — Click **Find my demo matches**. Show 3–5 fictional candidate cards, sample fit scores, and preference explanations. “The sample data illustrates our proposed shortlist experience; no identities are verified in this demo.”
-4. **Introduction request (20 seconds)** — Click **Request intro** on a sample card. Explain a future concierge would check real availability and consent before contacting anyone.
-5. **Admin preview (20 seconds)** — Open **Demo admin**. Show the request and change its mock status. This demonstrates an operational workflow, not a production backend.
-6. **Packages (10 seconds)** — Point out the **$59.99 Roommate Match** and **$349.99 Move-In Assistance** (includes a moving crew and van) proposals, and that the free questionnaire is the acquisition funnel.
+1. **Intro (15 seconds)**: “Roomiz is a concierge roommate-finding concept. Students can try the free questionnaire, then pay for our team to run the search, coordinate introductions and, with Match + Move-In, handle move-in day.”
+2. **Questionnaire (25 seconds)**: Open the Interactive Prototype. Set housing to **UCR residence hall**, then choose bedtime, cleanliness, noise and top priorities. Explain that the real service would use this information to guide candidate sourcing.
+3. **Candidate shortlist (25 seconds)**: Click **Find my demo matches**. Show the 3–5 fictional candidate cards and sample fit scores. “The sample data illustrates our proposed shortlist experience; no identities are verified in this demo.”
+4. **Introduction request (15 seconds)**: Click **Request intro** on a sample card. Explain that a future concierge would check real availability and consent before contacting anyone.
+5. **Move-in plan (30 seconds)**: Open **3. Move-in plan**. The roommate you just requested shows as the confirmed roommate (demo). Leave **Los Angeles** selected, nudge the box slider to show the live crew-time estimate, and click **Book move (demo)**. In the checklist, switch the two flagged items (mini-fridge, rug) to **Roommate** or **Skip** to show “2 duplicates avoided”. Point at the generated move-day timeline, then click **Advance status (demo)** twice to show the parent message feed. Open **4. Demo admin**, scroll to **Move-in bookings**, show the crew assigned to the booking and the capacity bar. Click **Simulate peak move-in week** so one date turns amber and another red: “4 crews × 3 moves a day gives us 12 slots per date; this is how we plan peak week.”
+6. **Admin preview (20 seconds)**: Still in Demo admin, scroll up to the intro request and change its mock status. This demonstrates an operational workflow, not a production backend.
+7. **Packages (15 seconds)**: Point out the **$59.99 Roommate Match** and **$349.99 Match + Move-In** (two-person crew and van, shared supplies checklist, partner discounts, move-day timeline, parent updates, week 1 and week 4 check-ins) proposals. Note that **See how move-in works** on the card jumps back to the demo, and that the free questionnaire is the acquisition funnel.
 
-**If asked:** “Is this real matchmaking?” → “Not yet; this is a simulated MVP and we have not launched real onboarding, verification, payments or actual introductions. The pilot will test those processes.”
+**If asked:** “Is this real matchmaking?” → “Not yet. This is a simulated MVP; we have not launched real onboarding, verification, payments or introductions. The pilot will test those processes.”
+
+**If asked:** “Do you have moving crews and partner discounts?” → “Not yet. The crews, capacity numbers, partner discounts and parent messages are illustrative assumptions for the pilot. Nothing in the demo is booked, dispatched or sent.”

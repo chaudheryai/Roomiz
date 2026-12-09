@@ -14,9 +14,13 @@
     tabs.forEach(b => {const active = b.dataset.view===view; b.classList.toggle("active", active);b.setAttribute("aria-selected",String(active));});
     $$(".demo-panel").forEach(p=>p.classList.toggle("hidden",p.id!=="panel-"+view));
     if(view==="admin") renderAdmin();
+    if(view==="movein") renderMoveIn();
   }
   tabs.forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
   $("#go-profile")?.addEventListener("click",()=>show("profile"));
+  // Original matches-tab content, restored by Reset so no stale cards remain.
+  const matchesEmptyHtml = $("#matches-area").innerHTML;
+  const matchesEmptySubtitle = $("#matches-subtitle").textContent;
   $("#profile-form").addEventListener("change",e=>{
     if(e.target.name==="housing") $("#budget-field").classList.toggle("hidden",e.target.value!=="apartment");
     if(e.target.name==="priority" && $$('input[name="priority"]:checked').length>3) {e.target.checked=false;$("#form-note").textContent="Choose up to three priorities."; } else {$("#form-note").textContent="";}
@@ -44,7 +48,14 @@
     toast("Demo shortlist generated. These are fictional candidates.");
   });
   function renderMatches(){
-    const p=state.profile; if(!p)return;
+    const p=state.profile;
+    if(!p){
+      // No profile (e.g. after Reset): show the normal empty state again.
+      $("#matches-area").innerHTML=matchesEmptyHtml;
+      $("#matches-subtitle").textContent=matchesEmptySubtitle;
+      $("#go-profile").addEventListener("click",()=>show("profile"));
+      return;
+    }
     const results=(window.ROOMIZ_CANDIDATES||[]).filter(c=>c.housing===p.housing && (p.housing!=="apartment"||c.budget<=Number(p.budget))).map(c=>({...c,score:rank(c,p)})).sort((a,b)=>b.score-a.score).slice(0,5);
     $("#matches-area").innerHTML=results.length ? '<div class="matches-grid">'+results.map(c=>'<article class="candidate-card"><div class="candidate-heading"><span class="avatar">'+safe(c.name[0])+'</span><div><strong>'+safe(c.name)+'</strong><p>Fictional UCR demo candidate</p></div><span class="match-pill">'+c.score+'%*</span></div><p>'+safe(c.bio)+'</p><div class="candidate-facts"><span>Sleep: '+safe(c.sleep)+'</span><span>Cleanliness: '+c.clean+'/5</span><span>Noise: '+c.noise+'/5</span></div><button class="btn btn-outline request-intro" data-id="'+safe(c.id)+'">Request intro '+icon("arrow")+'</button></article>').join("")+'</div><p class="fine-print">*Scores are illustrative comparisons, not scientific probabilities. No real introductions occur.</p>' : '<p>No sample candidates meet these criteria. Adjust your preferences to try again.</p>';
     $$(".request-intro").forEach(btn=>btn.addEventListener("click",()=>{
@@ -62,6 +73,7 @@
     const entries=[...state.requests.map((r,i)=>({kind:"Request",label:r.name,status:r.status,index:i})),...state.interests.map(r=>({kind:"Package interest",label:r.name,status:"Recorded (demo)"}))];
     $("#admin-list").innerHTML=entries.length ? entries.map(e=>'<div class="admin-entry"><div><strong>'+safe(e.kind)+': '+safe(e.label)+'</strong><p>'+safe(e.status)+'</p></div>'+(e.kind==="Request"?'<button class="btn btn-outline status-button" data-index="'+e.index+'">Mark reviewed</button>':"")+'</div>').join("") : '<p class="empty-admin">No demo activity yet. Complete the questionnaire and click Request Intro or preview a package.</p>';
     $$(".status-button").forEach(btn=>btn.addEventListener("click",()=>{state.requests[Number(btn.dataset.index)].status="Reviewed (demo)";save();renderAdmin();}));
+    renderAdminMoves();
   }
   $$(".package-interest").forEach(btn=>btn.addEventListener("click",()=>{
     pendingPackage=btn.dataset.package;$("#dialog-description").textContent="Preview an interest request for "+pendingPackage+". No purchase or payment will take place.";
@@ -72,6 +84,771 @@
   $("#dialog-confirm").addEventListener("click",()=>{
     state.interests.push({name:pendingPackage,when:new Date().toLocaleString()});save();$("#package-dialog").close();toast("Mock package interest saved. View it in Demo Admin.");
   });
-  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests and package interest on this browser?")){state={requests:[],interests:[]};save();renderAdmin();renderMatches();toast("Demo data cleared.");}});
+  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests, package interest, move-in bookings and checklist on this browser?")){state={requests:[],interests:[],moves:[],checklist:{}};editingMove=false;save();renderAdmin();renderMatches();renderMoveIn();toast("Demo data cleared.");}});
+
+  /* =====================================================================
+     Move-in concierge (demo)
+     Powers the "3. Move-in plan" tab and the Move-in bookings admin view.
+     Everything is sample data saved in this browser (state.moves and
+     state.checklist). No real booking, payment, crew dispatch or
+     messages ever happen.
+     ===================================================================== */
+
+  // Maximum distance (miles) from a student's home to UCR that our own crews cover.
+  const MOVE_RADIUS_MILES = 75;
+
+  // Capacity assumption: 4 two-person crews, each completing about 3 moves per day.
+  const CREW_COUNT = 4;
+  const MOVES_PER_CREW_PER_DAY = 3;
+  const SLOTS_PER_DAY = CREW_COUNT * MOVES_PER_CREW_PER_DAY;
+
+  // Crew-time estimate inputs, in hours (drive speed in mph).
+  const BASE_HOURS = 1.5;
+  const HOURS_PER_BOX = 0.05;
+  const HOURS_PER_LARGE_ITEM = 0.25;
+  const DRIVE_MPH = 40;
+
+  // Preset home areas with approximate distance to UCR (no map API, no addresses).
+  const HOME_AREAS = [
+    { id: "riverside", label: "Riverside", miles: 5 },
+    { id: "orange-county", label: "Orange County", miles: 40 },
+    { id: "los-angeles", label: "Los Angeles", miles: 55 },
+    { id: "inland-east", label: "Inland Empire East", miles: 30 },
+    { id: "san-diego", label: "San Diego", miles: 95 },
+    { id: "bay-area", label: "Bay Area", miles: 400 }
+  ];
+
+  // Generic labels on purpose: never real UCR building names.
+  const HALLS = [
+    { id: "hall-a", label: "Residence hall A (sample)" },
+    { id: "hall-b", label: "Residence hall B (sample)" },
+    { id: "hall-c", label: "Residence hall C (sample)" }
+  ];
+
+  const MOVE_DATES = [
+    { id: "2027-09-23", label: "Thu, Sep 23 (sample)" },
+    { id: "2027-09-24", label: "Fri, Sep 24 (sample)" },
+    { id: "2027-09-25", label: "Sat, Sep 25 (sample)" }
+  ];
+
+  const ARRIVAL_WINDOWS = [
+    { id: "morning", label: "8–11 AM", startHour: 8 },
+    { id: "midday", label: "11 AM–2 PM", startHour: 11 },
+    { id: "afternoon", label: "2–5 PM", startHour: 14 }
+  ];
+
+  const LARGE_ITEMS = [
+    { id: "mini-fridge", label: "Mini-fridge" },
+    { id: "tv", label: "TV" },
+    { id: "bike", label: "Bike" },
+    { id: "desk-chair", label: "Desk chair" },
+    { id: "rug", label: "Rug" }
+  ];
+
+  // Shared checklist. roommateBrings is the roommate's pre-filled demo plan.
+  // yourDefault is the starting choice; it leaves two duplicates to resolve live.
+  const CHECKLIST_ITEMS = [
+    { id: "mini-fridge", label: "Mini-fridge", noun: "mini-fridge", shared: true, roommateBrings: true, yourDefault: "you" },
+    { id: "microwave", label: "Microwave", noun: "microwave", shared: true, roommateBrings: false, yourDefault: "you" },
+    { id: "rug", label: "Rug", noun: "rug", shared: true, roommateBrings: true, yourDefault: "you" },
+    { id: "tv", label: "TV", noun: "TV", shared: true, roommateBrings: false, yourDefault: "skip" },
+    { id: "desk-lamp", label: "Desk lamp", noun: "desk lamp", shared: false, roommateBrings: true, yourDefault: "you" },
+    { id: "shower-caddy", label: "Shower caddy", noun: "shower caddy", shared: false, roommateBrings: true, yourDefault: "you" },
+    { id: "extension-cord", label: "Extension cord", noun: "extension cord", shared: false, roommateBrings: false, yourDefault: "you" },
+    { id: "trash-can", label: "Trash can", noun: "trash can", shared: false, roommateBrings: true, yourDefault: "roommate" },
+    { id: "fan", label: "Fan", noun: "fan", shared: false, roommateBrings: false, yourDefault: "you" },
+    { id: "storage-bins", label: "Storage bins", noun: "storage bins", shared: false, roommateBrings: false, yourDefault: "you" }
+  ];
+
+  // Clearly fictional partners: no real brands or partnerships.
+  const PARTNERS = [
+    { name: "Sample Bedding Co.", offer: "15% off twin XL sets", note: "Sheets, toppers and pillows" },
+    { name: "Example Storage Supply", offer: "10% off under-bed bins", note: "Bins, hangers and door racks" },
+    { name: "Placeholder Appliance Shop", offer: "$15 off mini-fridges", note: "Fridges, microwaves and kettles" },
+    { name: "Demo Desk & Lighting", offer: "20% off desk lamps", note: "Lamps, organizers and power strips" }
+  ];
+
+  const MOVE_STATUSES = ["Booked", "Crew assigned", "Picked up", "En route", "Delivered and set up", "Week 1 check-in", "Week 4 check-in"];
+  // The student can still edit the booking until the crew picks up.
+  const EDITABLE_STATUSES = ["Booked", "Crew assigned"];
+
+  state.moves ||= [];
+  state.checklist ||= {};
+  let editingMove = false;
+  let samplesOpen = false; // remembers whether the admin sample-bookings group is expanded
+
+  /* ---------- Small helpers ---------- */
+
+  const byId = (list, id) => list.find(item => item.id === id);
+  const labelFor = (list, id) => (byId(list, id) || { label: id }).label;
+  const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  const round2 = (n) => Math.round(n * 100) / 100;
+
+  // 2.75 -> "2 h 45 min"
+  function formatHours(hours) {
+    const total = Math.round(hours * 60);
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    if (!h) return m + " min";
+    return m ? h + " h " + m + " min" : h + " h";
+  }
+
+  // Minutes after midnight -> "9:45 AM"
+  function formatClock(minutes) {
+    const h24 = Math.floor(minutes / 60) % 24;
+    const m = minutes % 60;
+    return (h24 % 12 || 12) + ":" + String(m).padStart(2, "0") + " " + (h24 >= 12 ? "PM" : "AM");
+  }
+
+  // The student's own booking (one per demo profile, never a sample).
+  function myBooking() {
+    if (!state.studentId) return undefined;
+    return state.moves.find(m => !m.sample && m.studentId === state.studentId);
+  }
+
+  // Most recent intro request stands in for a confirmed roommate.
+  function confirmedRoommate() {
+    return state.requests[state.requests.length - 1];
+  }
+
+  function roommateName() {
+    const move = myBooking();
+    return move ? move.roommate : confirmedRoommate().name;
+  }
+
+  const isComplete = (move) => move.status === MOVE_STATUSES[MOVE_STATUSES.length - 1];
+
+  // Slots taken on a date. Partner referrals don't use one of our crews.
+  function slotsUsed(date, excludeId) {
+    return state.moves.filter(m => m.date === date && !m.outsideRadius && m.id !== excludeId).length;
+  }
+
+  function crewLoad(crew, date, excludeId) {
+    return state.moves.filter(m => m.crew === crew && m.date === date && m.id !== excludeId).length;
+  }
+
+  // First crew with room on that date, or null if every crew is full.
+  function pickCrew(date, excludeId) {
+    for (let crew = 1; crew <= CREW_COUNT; crew++) {
+      if (crewLoad(crew, date, excludeId) < MOVES_PER_CREW_PER_DAY) return crew;
+    }
+    return null;
+  }
+
+  /* ---------- Estimate and timeline ---------- */
+
+  function estimateMove(input) {
+    const area = byId(HOME_AREAS, input.area);
+    const handlingHours = BASE_HOURS + input.boxes * HOURS_PER_BOX + input.largeItems.length * HOURS_PER_LARGE_ITEM;
+    const driveEachWayHours = area.miles / DRIVE_MPH;
+    return {
+      miles: area.miles,
+      outsideRadius: area.miles > MOVE_RADIUS_MILES,
+      handlingHours: round2(handlingHours),
+      driveEachWayHours: round2(driveEachWayHours),
+      totalHours: round2(handlingHours + 2 * driveEachWayHours)
+    };
+  }
+
+  // Splits on-site time into loading, unloading and setup, and adds the one-way drive.
+  // Each step is rounded to 5 minutes so the clock times line up.
+  function moveTimeline(move) {
+    const toSteps = (hours) => Math.max(5, Math.round((hours * 60) / 5) * 5);
+    const handling = move.estimate.handlingHours;
+    const largeCount = move.largeItems.length;
+    const hall = labelFor(HALLS, move.hall);
+    let clock = byId(ARRIVAL_WINDOWS, move.window).startHour * 60;
+    const steps = [];
+    const add = (title, detail, minutes, meetup) => {
+      steps.push({ title, detail, start: clock, end: clock + minutes, meetup });
+      clock += minutes;
+    };
+    add("Crew arrives at home", "Two-person crew and van arrive at the start of your window.", 0);
+    add("Loading", move.boxes + " boxes" + (largeCount ? " and " + plural(largeCount, "large item") : "") + " wrapped and loaded.", toSteps(handling * 0.45));
+    add("Drive to campus", move.estimate.miles + " mi at about " + DRIVE_MPH + " mph.", toSteps(move.estimate.driveEachWayHours));
+    add("Unload at " + hall, "Everything carried up to the room.", toSteps(handling * 0.35));
+    add("Room setup", "Furniture placed, boxes opened where you want them, packaging taken away.", toSteps(handling * 0.2));
+    add("Roommate meetup", "Meet " + move.roommate + " in your new room.", 0, true);
+    return steps;
+  }
+
+  function stepTime(step) {
+    return step.end > step.start ? formatClock(step.start) + " – " + formatClock(step.end) : formatClock(step.start);
+  }
+
+  /* ---------- Parent updates ---------- */
+
+  function parentMessage(move, status) {
+    const date = labelFor(MOVE_DATES, move.date);
+    const arrival = labelFor(ARRIVAL_WINDOWS, move.window);
+    const hall = labelFor(HALLS, move.hall);
+    const movers = move.outsideRadius ? "partner mover" : "crew";
+    switch (status) {
+      case "Booked":
+        return move.outsideRadius
+          ? "Move-in day is set for " + date + ". Home is outside our moving area, so we're lining up a partner mover and will coordinate the day."
+          : "Move-in day is booked for " + date + ", " + arrival + ". A two-person crew and van will handle the move.";
+      case "Crew assigned":
+        return move.crew
+          ? "Crew " + move.crew + " is assigned to your student's move. We'll message you when they're on the way."
+          : "The " + movers + " is confirmed for move-in day. We'll message you when they're on the way.";
+      case "Picked up":
+        return "Everything is loaded: " + move.boxes + " boxes" + (move.largeItems.length ? " and " + plural(move.largeItems.length, "large item") : "") + ". The " + movers + " is heading out.";
+      case "En route": {
+        if (move.outsideRadius) return "On the road to " + hall + ". The partner mover will share an arrival time.";
+        const unload = moveTimeline(move)[3];
+        return "On the road to " + hall + ". Expected arrival around " + formatClock(unload.start) + ".";
+      }
+      case "Delivered and set up":
+        return "Delivered and set up in " + hall + ". Your student has met their roommate, " + move.roommate + ".";
+      case "Week 1 check-in":
+        return "Week 1 check-in: we checked in on the room setup and the roommate plan. Next check-in at week 4.";
+      default:
+        return "Week 4 check-in complete. That wraps up the move-in service. Thanks for trusting Roomiz!";
+    }
+  }
+
+  // Records the current status as a parent message and returns it.
+  function addHistory(move) {
+    const entry = { status: move.status, text: parentMessage(move, move.status), when: new Date().toLocaleString() };
+    move.history ||= [];
+    move.history.push(entry);
+    return entry;
+  }
+
+  const messageHtml = (entry) =>
+    '<li class="phone-msg"><b>' + safe(entry.status) + '</b>' + safe(entry.text) + '<span class="msg-time">' + safe(entry.when) + '</span></li>';
+
+  /* ---------- Move-in tab ---------- */
+
+  function cardHead(letter, headingId, title, intro, extra) {
+    return '<div class="movein-card-head"><span class="movein-step" aria-hidden="true">' + letter + '</span>' +
+      '<div><h4 id="' + headingId + '">' + safe(title) + '</h4><p>' + safe(intro) + '</p></div>' + (extra || "") + '</div>';
+  }
+
+  function renderMoveIn() {
+    const area = $("#movein-area");
+
+    // Empty state until the student has requested at least one intro.
+    if (!confirmedRoommate()) {
+      editingMove = false;
+      area.innerHTML =
+        '<div class="empty-state"><div class="empty-icon">' + icon("home") + '</div>' +
+        '<strong>No roommate yet</strong>' +
+        '<p>Request an intro on a match first. Move-in planning starts once you have a roommate.</p>' +
+        '<button type="button" id="go-matches" class="btn btn-outline">Go to your matches</button></div>';
+      $("#go-matches").addEventListener("click", () => show("matches"));
+      return;
+    }
+
+    area.innerHTML =
+      '<div class="movein-stack">' +
+      '<div id="movein-roommate"></div>' +
+      '<section class="movein-card" id="movein-book" aria-labelledby="book-heading"></section>' +
+      '<section class="movein-card" id="movein-checklist" aria-labelledby="checklist-heading"></section>' +
+      '<section class="movein-card" id="movein-partners" aria-labelledby="partners-heading"></section>' +
+      '<section class="movein-card" id="movein-timeline" aria-labelledby="timeline-heading"></section>' +
+      '<section class="movein-card" id="movein-parent" aria-labelledby="parent-heading"></section>' +
+      '</div>';
+    renderRoommateBanner();
+    renderBookingCard();
+    renderChecklistCard();
+    renderPartnersCard();
+    renderTimelineCard();
+    renderParentCard();
+  }
+
+  function renderRoommateBanner() {
+    const move = myBooking();
+    const name = roommateName();
+    const pill = move
+      ? '<span class="status-pill' + (isComplete(move) ? " done" : "") + '">' + safe(move.status) + '</span>'
+      : '<span class="status-pill">Not booked yet</span>';
+    $("#movein-roommate").innerHTML =
+      '<div class="roommate-banner"><span class="avatar" aria-hidden="true">' + safe(name[0]) + '</span>' +
+      '<div><span class="mini-eyebrow">Confirmed roommate (demo)</span><strong>' + safe(name) + '</strong>' +
+      '<p>Based on your most recent intro request. In the real service, both students confirm before planning starts.</p></div>' +
+      pill + '</div>';
+  }
+
+  /* A. Book your move */
+
+  function renderBookingCard() {
+    const move = myBooking();
+    const locked = Boolean(move) && !editingMove;
+    const values = move || { area: "los-angeles", hall: "hall-a", date: MOVE_DATES[0].id, window: "morning", boxes: 15, largeItems: ["mini-fridge", "desk-chair"] };
+
+    const options = (list, selected, labelOf) => list.map(item =>
+      '<option value="' + safe(item.id) + '"' + (item.id === selected ? " selected" : "") + '>' + safe(labelOf ? labelOf(item) : item.label) + '</option>'
+    ).join("");
+
+    // Block dates that are already full (remaining slots show under the select).
+    const dateOptions = MOVE_DATES.map(d => {
+      const full = SLOTS_PER_DAY - slotsUsed(d.id, move && move.id) <= 0;
+      return '<option value="' + d.id + '"' + (d.id === values.date ? " selected" : "") + (full && d.id !== values.date ? " disabled" : "") + '>' +
+        safe(d.label) + (full ? " · full" : "") + '</option>';
+    }).join("");
+
+    const largeChips = LARGE_ITEMS.map(item =>
+      '<label class="chip"><input type="checkbox" name="large" value="' + item.id + '"' + (values.largeItems.includes(item.id) ? " checked" : "") + '/><span>' + safe(item.label) + '</span></label>'
+    ).join("");
+
+    let actions;
+    if (!move) {
+      actions = '<span class="fine-print">Demo booking: nothing is scheduled, charged or sent.</span>' +
+        '<button class="btn btn-primary" type="submit">Book move (demo) ' + icon("arrow") + '</button>';
+    } else if (editingMove) {
+      actions = '<span class="fine-print">Editing your demo booking.</span>' +
+        '<span class="move-buttons"><button type="button" class="btn btn-outline" id="cancel-edit">Cancel</button>' +
+        '<button class="btn btn-primary" type="submit">Save changes (demo)</button></span>';
+    } else {
+      actions = '<span class="booked-note">' + icon("check") + ' Booked (demo) for ' + safe(labelFor(MOVE_DATES, move.date)) + ', ' + safe(labelFor(ARRIVAL_WINDOWS, move.window)) + '.</span>' +
+        (EDITABLE_STATUSES.includes(move.status)
+          ? '<button type="button" class="btn btn-outline" id="edit-move">Edit booking</button>'
+          : '<span class="fine-print">Booking is locked once the crew has picked up.</span>');
+    }
+
+    $("#movein-book").innerHTML =
+      cardHead("A", "book-heading", "Book your move", "Choose sample options. No addresses, phone numbers or names needed.") +
+      '<form id="move-form" class="move-layout" novalidate>' +
+        '<fieldset class="move-fields"' + (locked ? " disabled" : "") + '>' +
+          '<legend class="visually-hidden">Move details</legend>' +
+          '<div class="form-grid">' +
+            '<label class="field">Home area<select name="area">' + options(HOME_AREAS, values.area, a => a.label + " (" + a.miles + " mi)") + '</select></label>' +
+            '<label class="field">Residence hall<select name="hall">' + options(HALLS, values.hall) + '</select></label>' +
+            '<label class="field">Move-in date<select name="date" aria-describedby="date-slots">' + dateOptions + '</select>' +
+              '<span class="field-hint" id="date-slots"></span></label>' +
+            '<label class="field">Arrival window<select name="arrival">' + options(ARRIVAL_WINDOWS, values.window) + '</select></label>' +
+            // "for" is needed: <output> is labelable too and would otherwise take the label.
+            '<label class="field range-field" for="move-boxes">Number of boxes: <output id="boxes-out" for="move-boxes">' + values.boxes + '</output>' +
+              '<input type="range" id="move-boxes" name="boxes" min="5" max="40" step="1" value="' + values.boxes + '"/></label>' +
+            '<fieldset class="priority-field"><legend>Large items</legend><div class="chip-group">' + largeChips + '</div></fieldset>' +
+          '</div>' +
+        '</fieldset>' +
+        '<div class="estimate-box" aria-live="polite">' +
+          '<h5>Live estimate</h5>' +
+          '<p class="estimate-total"><strong id="est-total"></strong><span id="est-total-label"></span></p>' +
+          '<ul class="estimate-lines">' +
+            '<li><span id="est-handling-label"></span><strong id="est-handling"></strong></li>' +
+            '<li><span id="est-drive-label"></span><strong id="est-drive"></strong></li>' +
+            '<li><span>Crew</span><strong id="est-crew"></strong></li>' +
+          '</ul>' +
+          '<p class="estimate-included" id="est-included"></p>' +
+          '<p class="radius-notice hidden" id="est-radius">Outside our moving area. You still get coordination, the checklist and parent updates; we can refer a partner mover.</p>' +
+        '</div>' +
+        '<div class="form-action-row">' + actions + '</div>' +
+      '</form>';
+
+    const form = $("#move-form");
+    form.addEventListener("input", updateEstimate);
+    form.addEventListener("submit", (e) => { e.preventDefault(); saveBooking(); });
+    $("#edit-move")?.addEventListener("click", () => {
+      editingMove = true;
+      renderBookingCard();
+      $('#move-form select[name="area"]').focus();
+    });
+    $("#cancel-edit")?.addEventListener("click", () => {
+      editingMove = false;
+      renderBookingCard();
+      $("#edit-move")?.focus();
+    });
+    updateEstimate();
+  }
+
+  function readBookingForm() {
+    const fields = $("#move-form").elements;
+    return {
+      area: fields.area.value,
+      hall: fields.hall.value,
+      date: fields.date.value,
+      window: fields.arrival.value,
+      boxes: Number(fields.boxes.value),
+      largeItems: $$('#move-form input[name="large"]:checked').map(input => input.value)
+    };
+  }
+
+  // Updates text in place so screen readers only hear the values that changed.
+  function updateEstimate() {
+    const input = readBookingForm();
+    const est = estimateMove(input);
+    $("#boxes-out").textContent = input.boxes;
+    const own = myBooking();
+    const slotsLeft = SLOTS_PER_DAY - slotsUsed(input.date, own && own.id);
+    $("#date-slots").textContent = plural(slotsLeft, "crew slot") + " open on this date";
+    $("#est-handling-label").textContent = "Load, unload and setup (" + BASE_HOURS + " h base + " + input.boxes + " boxes + " + plural(input.largeItems.length, "large item") + ")";
+    $("#est-handling").textContent = formatHours(est.handlingHours);
+    $("#est-drive-label").textContent = "Drive time, each way (" + est.miles + " mi at " + DRIVE_MPH + " mph)";
+    $("#est-drive").textContent = formatHours(est.driveEachWayHours) + " × 2";
+    $("#est-radius").classList.toggle("hidden", !est.outsideRadius);
+    if (est.outsideRadius) {
+      $("#est-total").textContent = "Partner mover";
+      $("#est-total-label").textContent = "referral; they quote their own time";
+      $("#est-crew").textContent = "Partner mover (referral)";
+      $("#est-included").textContent = "Coordination, checklist and parent updates still included";
+    } else {
+      $("#est-total").textContent = formatHours(est.totalHours);
+      $("#est-total-label").textContent = "estimated crew time, including both drives";
+      $("#est-crew").textContent = "2-person crew + van";
+      $("#est-included").textContent = "Included in Match + Move-In ($349.99)";
+    }
+  }
+
+  function saveBooking() {
+    const existing = myBooking();
+    if (existing && !editingMove) {
+      toast("You already have a move booked. Use Edit booking to change it.");
+      return;
+    }
+    const input = readBookingForm();
+    const est = estimateMove(input);
+    if (!est.outsideRadius && slotsUsed(input.date, existing && existing.id) >= SLOTS_PER_DAY) {
+      toast("That move-in date is full in this demo. Pick another date.");
+      return;
+    }
+    const roommate = confirmedRoommate();
+    const details = {
+      roommate: roommate.name,
+      roommateId: roommate.id,
+      area: input.area,
+      hall: input.hall,
+      date: input.date,
+      window: input.window,
+      boxes: input.boxes,
+      largeItems: input.largeItems,
+      estimate: { miles: est.miles, handlingHours: est.handlingHours, driveEachWayHours: est.driveEachWayHours, totalHours: est.totalHours },
+      outsideRadius: est.outsideRadius
+    };
+
+    if (existing) {
+      // Keep the assigned crew unless the new date/area means it no longer fits.
+      if (est.outsideRadius) existing.crew = null;
+      else if (existing.crew && crewLoad(existing.crew, input.date, existing.id) >= MOVES_PER_CREW_PER_DAY) existing.crew = pickCrew(input.date, existing.id);
+      Object.assign(existing, details);
+      editingMove = false;
+      save();
+      toast("Booking updated (demo). Nothing was sent.");
+    } else {
+      if (!state.studentId) state.studentId = "student-" + Date.now();
+      const move = {
+        id: "move-" + Date.now(),
+        studentId: state.studentId,
+        student: "You (demo student)",
+        ...details,
+        status: "Booked",
+        crew: null,
+        timestamp: new Date().toLocaleString(),
+        history: []
+      };
+      addHistory(move);
+      state.moves.push(move);
+      save();
+      toast("Move booked (demo). No real crew is dispatched.");
+    }
+    renderMoveIn();
+    ($("#edit-move") || $("#move-form button"))?.focus();
+  }
+
+  /* B. Shared roommate checklist */
+
+  const checklistChoice = (item) => state.checklist[item.id] || item.yourDefault;
+
+  function renderChecklistCard() {
+    const mate = roommateName();
+    const rows = CHECKLIST_ITEMS.map(item => {
+      const choice = checklistChoice(item);
+      const radios = [["you", "You"], ["roommate", "Roommate"], ["skip", "Skip"]].map(([value, label]) =>
+        '<label><input type="radio" name="bring-' + item.id + '" value="' + value + '"' + (choice === value ? " checked" : "") + '/><span>' + label + '</span></label>'
+      ).join("");
+      return '<li class="check-row" data-item="' + item.id + '">' +
+        '<div class="check-item"><strong>' + safe(item.label) + '</strong>' +
+          (item.shared ? '<span class="tag shared">Shared item</span>' : '<span class="tag">Personal</span>') + '</div>' +
+        '<p class="roommate-plan">' + safe(mate) + (item.roommateBrings ? " plans to bring one" : " isn't bringing one") + '</p>' +
+        '<fieldset class="seg"><legend class="visually-hidden">Who brings the ' + safe(item.noun) + '?</legend>' + radios + '</fieldset>' +
+        '<p class="dup-flag hidden">Duplicate: ' + safe(mate) + ' is also bringing one.</p>' +
+        '</li>';
+    }).join("");
+
+    $("#movein-checklist").innerHTML =
+      cardHead("B", "checklist-heading", "Shared roommate checklist", "Decide who brings what. " + mate + "'s side is pre-filled sample data.") +
+      '<div class="dup-counter" id="dup-counter" aria-live="polite"></div>' +
+      '<ul class="checklist">' + rows + '</ul>';
+
+    $("#movein-checklist .checklist").addEventListener("change", (e) => {
+      const row = e.target.closest(".check-row");
+      if (!row) return;
+      state.checklist[row.dataset.item] = e.target.value;
+      save();
+      updateChecklistSummary();
+    });
+    updateChecklistSummary();
+  }
+
+  // A duplicate is a shared item the roommate is bringing that you also plan to bring.
+  function updateChecklistSummary() {
+    let duplicates = 0, avoided = 0, yours = 0, theirs = 0;
+    CHECKLIST_ITEMS.forEach(item => {
+      const choice = checklistChoice(item);
+      const isDuplicate = item.shared && item.roommateBrings && choice === "you";
+      if (isDuplicate) duplicates++;
+      if (item.shared && item.roommateBrings && choice !== "you") avoided++;
+      if (choice === "you") yours++;
+      if (choice === "roommate") theirs++;
+      const row = $('.check-row[data-item="' + item.id + '"]');
+      row.classList.toggle("has-dup", isDuplicate);
+      row.querySelector(".dup-flag").classList.toggle("hidden", !isDuplicate);
+    });
+    $("#dup-counter").innerHTML =
+      '<span class="match-pill">' + plural(avoided, "duplicate") + ' avoided</span>' +
+      (duplicates ? '<span class="warn-pill">' + plural(duplicates, "duplicate") + ' to resolve</span>' : "") +
+      '<span class="count-note">You bring ' + yours + ' · Roommate brings ' + theirs + '</span>';
+  }
+
+  /* C. Partner discounts */
+
+  function renderPartnersCard() {
+    $("#movein-partners").innerHTML =
+      cardHead("C", "partners-heading", "Partner discounts", "Examples of the dorm-essentials deals we plan to negotiate.", '<span class="illustrative-tag">Illustrative: no real partnerships yet</span>') +
+      '<div class="partner-grid">' + PARTNERS.map(p =>
+        '<div class="partner-card"><strong>' + safe(p.name) + '</strong><p class="partner-offer">' + safe(p.offer) + '</p><p class="partner-note">' + safe(p.note) + '</p></div>'
+      ).join("") + '</div>';
+  }
+
+  /* D. Move-day timeline (hidden until a move is booked) */
+
+  function renderTimelineCard() {
+    const section = $("#movein-timeline");
+    const move = myBooking();
+    section.classList.toggle("hidden", !move);
+    if (!move) { section.innerHTML = ""; return; }
+
+    if (move.outsideRadius) {
+      section.innerHTML =
+        cardHead("D", "timeline-heading", "Move-day timeline", "Built from your booking.") +
+        '<p class="radius-notice">Your home area is outside our moving area, so the partner mover sets the move-day schedule. We would add it here once confirmed (demo).</p>';
+      return;
+    }
+
+    const steps = moveTimeline(move);
+    section.innerHTML =
+      cardHead("D", "timeline-heading", "Move-day timeline", "Built from your booking. Times assume the crew arrives at the start of the " + labelFor(ARRIVAL_WINDOWS, move.window) + " window.") +
+      '<ol class="timeline">' + steps.map(step =>
+        '<li' + (step.meetup ? ' class="meetup"' : "") + '><span class="tl-time">' + stepTime(step) + '</span><strong>' + safe(step.title) + '</strong><p>' + safe(step.detail) + '</p></li>'
+      ).join("") + '</ol>';
+  }
+
+  /* E. Parent updates preview */
+
+  function renderParentCard() {
+    const move = myBooking();
+    const feed = move && move.history && move.history.length
+      ? move.history.map(messageHtml).join("")
+      : '<li class="phone-empty">Book your move to start parent updates.</li>';
+
+    $("#movein-parent").innerHTML =
+      cardHead("E", "parent-heading", "Parent updates preview", "What a parent or guardian would receive at each step. Sample messages only; nothing is sent.") +
+      '<div class="parent-layout">' +
+        '<ol class="status-steps" id="status-steps" aria-label="Move-in service statuses"></ol>' +
+        '<div class="phone"><div class="phone-top">Roomiz updates (sample)</div>' +
+          '<ol class="phone-feed" id="parent-feed" aria-live="polite" aria-label="Sample parent messages" tabindex="0">' + feed + '</ol></div>' +
+      '</div>' +
+      '<div class="form-action-row">' +
+        '<span class="fine-print" id="parent-status" tabindex="-1"></span>' +
+        '<span class="move-buttons"><span class="match-pill hidden" id="service-complete">Service complete</span>' +
+        '<button type="button" class="btn btn-primary" id="advance-status">Advance status (demo) ' + icon("arrow") + '</button></span>' +
+      '</div>';
+
+    $("#advance-status").addEventListener("click", advanceStatus);
+    const feedEl = $("#parent-feed");
+    feedEl.scrollTop = feedEl.scrollHeight;
+    renderStatusSteps();
+    updateParentControls();
+  }
+
+  function renderStatusSteps() {
+    const move = myBooking();
+    const current = move ? MOVE_STATUSES.indexOf(move.status) : -1;
+    $("#status-steps").innerHTML = MOVE_STATUSES.map((status, i) => {
+      const cls = i < current ? "done" : i === current ? "current" : "";
+      return '<li class="' + cls + '"' + (i === current ? ' aria-current="step"' : "") + '><span class="dot" aria-hidden="true">' +
+        (i <= current ? icon("check") : i + 1) + '</span>' + safe(status) + '</li>';
+    }).join("");
+  }
+
+  // Updates the existing button in place so keyboard focus is not lost.
+  function updateParentControls() {
+    const move = myBooking();
+    const complete = Boolean(move) && isComplete(move);
+    $("#parent-status").innerHTML = move ? "Current status: <strong>" + safe(move.status) + "</strong>" : "Book a move to preview parent updates.";
+    $("#service-complete").classList.toggle("hidden", !complete);
+    $("#advance-status").disabled = !move || complete;
+  }
+
+  function advanceStatus() {
+    const move = myBooking();
+    if (!move || isComplete(move)) return;
+    move.status = MOVE_STATUSES[MOVE_STATUSES.indexOf(move.status) + 1];
+    if (move.status === "Crew assigned" && !move.crew && !move.outsideRadius) move.crew = pickCrew(move.date, move.id);
+    const entry = addHistory(move);
+    editingMove = false;
+    save();
+
+    // Append only the new message so the live feed announces just that one.
+    const feed = $("#parent-feed");
+    feed.querySelector(".phone-empty")?.remove();
+    feed.insertAdjacentHTML("beforeend", messageHtml(entry));
+    feed.scrollTop = feed.scrollHeight;
+    renderStatusSteps();
+    updateParentControls();
+    renderRoommateBanner();
+    renderBookingCard();
+
+    if (isComplete(move)) {
+      toast("Week 4 check-in previewed. Service complete (demo).");
+      $("#parent-status").focus();
+    } else {
+      toast("Parent update previewed: " + move.status + ". No real message was sent.");
+    }
+  }
+
+  /* ---------- Demo admin: move-in bookings and capacity ---------- */
+
+  function capacityRowHtml(date) {
+    const used = slotsUsed(date.id);
+    const ratio = used / SLOTS_PER_DAY;
+    const level = ratio >= 1 ? "full" : ratio >= 0.75 ? "warn" : "ok";
+    const text = used + " of " + SLOTS_PER_DAY + " slots used";
+    return '<div class="capacity-row ' + level + '">' +
+      '<div class="capacity-label"><strong>' + safe(date.label) + '</strong><span>' + text + (level === "full" ? " · Full" : "") + '</span></div>' +
+      '<div class="capacity-track" role="progressbar" aria-label="' + safe(date.label) + ' capacity" aria-valuemin="0" aria-valuemax="' + SLOTS_PER_DAY + '" aria-valuenow="' + used + '" aria-valuetext="' + text + '">' +
+      '<span style="width:' + Math.min(100, Math.round(ratio * 100)) + '%"></span></div></div>';
+  }
+
+  function moveEntryHtml(move) {
+    const who = move.student + " + " + move.roommate;
+    const details = [
+      labelFor(HOME_AREAS, move.area),
+      labelFor(MOVE_DATES, move.date) + ", " + labelFor(ARRIVAL_WINDOWS, move.window),
+      move.outsideRadius ? "Partner mover referral" : "Est. " + formatHours(move.estimate.totalHours)
+    ].join(" · ");
+
+    let crewControl;
+    if (move.outsideRadius) {
+      crewControl = '<span class="tag">Partner referral</span>';
+    } else {
+      const crewOptions = [];
+      if (!move.crew) crewOptions.push('<option value="">Unassigned</option>');
+      for (let crew = 1; crew <= CREW_COUNT; crew++) {
+        const load = crewLoad(crew, move.date, move.id);
+        const full = load >= MOVES_PER_CREW_PER_DAY && move.crew !== crew;
+        crewOptions.push('<option value="' + crew + '"' + (move.crew === crew ? " selected" : "") + (full ? " disabled" : "") + '>Crew ' + crew + (full ? " (full)" : " · " + load + "/" + MOVES_PER_CREW_PER_DAY + " that day") + '</option>');
+      }
+      crewControl = '<label class="crew-field"><span class="visually-hidden">Crew for ' + safe(who) + '</span>' +
+        '<select class="crew-select" data-move-id="' + safe(move.id) + '">' + crewOptions.join("") + '</select></label>';
+    }
+
+    return '<div class="admin-entry move-entry"><div><strong>' + safe(who) + '</strong><p>' + safe(details) + '</p>' +
+      '<span class="status-pill' + (isComplete(move) ? " done" : "") + '">' + safe(move.status) + '</span></div>' + crewControl + '</div>';
+  }
+
+  function renderAdminMoves() {
+    $("#move-count").textContent = state.moves.length;
+    $("#admin-capacity").innerHTML =
+      '<p class="capacity-note">Capacity per move-in date: ' + CREW_COUNT + ' crews × ' + MOVES_PER_CREW_PER_DAY + ' moves/day = ' + SLOTS_PER_DAY + ' slots. Partner referrals don\'t use a slot.</p>' +
+      '<div class="capacity-list">' + MOVE_DATES.map(capacityRowHtml).join("") + '</div>';
+
+    // Real demo bookings are listed first; sample bookings sit in a collapsible
+    // group sorted by date and arrival window so they don't bury the student's own.
+    const windowIndex = (move) => ARRIVAL_WINDOWS.findIndex(w => w.id === move.window);
+    const byDate = (a, b) => a.date.localeCompare(b.date) || windowIndex(a) - windowIndex(b);
+    const own = state.moves.filter(m => !m.sample).sort(byDate);
+    const samples = state.moves.filter(m => m.sample).sort(byDate);
+    let html = own.map(moveEntryHtml).join("");
+    if (samples.length) {
+      html += '<details class="sample-group"' + (samplesOpen ? " open" : "") + '><summary>' + plural(samples.length, "sample booking") + ' (fictional, for capacity)</summary>' +
+        samples.map(moveEntryHtml).join("") + '</details>';
+    }
+    $("#admin-moves-list").innerHTML = html || '<p class="empty-admin">No move-in bookings yet. Book a move in the Move-in plan tab.</p>';
+    $(".sample-group")?.addEventListener("toggle", (e) => { samplesOpen = e.target.open; });
+    $$(".crew-select").forEach(select => select.addEventListener("change", () => assignCrew(select)));
+
+    $("#sample-moves").textContent = state.moves.some(m => m.sample) ? "Remove sample peak-week bookings" : "Simulate peak move-in week";
+  }
+
+  function assignCrew(select) {
+    const move = state.moves.find(m => m.id === select.dataset.moveId);
+    const crew = Number(select.value);
+    if (!move || !crew) return;
+    if (crewLoad(crew, move.date, move.id) >= MOVES_PER_CREW_PER_DAY) {
+      toast("Crew " + crew + " already has " + MOVES_PER_CREW_PER_DAY + " moves that day.");
+      select.value = move.crew || "";
+      return;
+    }
+    move.crew = crew;
+    if (move.status === "Booked") {
+      move.status = "Crew assigned";
+      addHistory(move);
+    }
+    save();
+    renderAdminMoves();
+    $('.crew-select[data-move-id="' + move.id + '"]')?.focus();
+    toast("Crew " + crew + " assigned (demo). No real crew was dispatched.");
+  }
+
+  // Fills the sample dates with fictional bookings so the capacity bars show
+  // a comfortable day, a busy day (amber) and a full day (red).
+  function addSampleMoves() {
+    const targets = [9, 12, 4];
+    const nearbyAreas = HOME_AREAS.filter(a => a.miles <= MOVE_RADIUS_MILES);
+    let n = 0;
+    MOVE_DATES.forEach((date, d) => {
+      const needed = targets[d] - slotsUsed(date.id);
+      for (let i = 0; i < needed; i++) {
+        n++;
+        const number = String(n).padStart(2, "0");
+        const input = {
+          area: nearbyAreas[n % nearbyAreas.length].id,
+          hall: HALLS[n % HALLS.length].id,
+          date: date.id,
+          window: ARRIVAL_WINDOWS[n % ARRIVAL_WINDOWS.length].id,
+          boxes: 8 + (n * 7) % 28,
+          largeItems: LARGE_ITEMS.slice(0, n % 4).map(item => item.id)
+        };
+        const est = estimateMove(input);
+        const crew = n % 4 === 0 ? null : pickCrew(date.id); // leave a few unassigned
+        state.moves.push({
+          id: "sample-" + Date.now() + "-" + n,
+          sample: true,
+          studentId: null,
+          student: "Sample student " + number,
+          roommate: "Sample roommate " + number,
+          roommateId: null,
+          ...input,
+          estimate: { miles: est.miles, handlingHours: est.handlingHours, driveEachWayHours: est.driveEachWayHours, totalHours: est.totalHours },
+          outsideRadius: false,
+          status: crew ? "Crew assigned" : "Booked",
+          crew,
+          timestamp: new Date().toLocaleString(),
+          history: []
+        });
+      }
+    });
+    return n;
+  }
+
+  $("#sample-moves").addEventListener("click", () => {
+    if (state.moves.some(m => m.sample)) {
+      state.moves = state.moves.filter(m => !m.sample);
+      toast("Sample peak-week bookings removed.");
+    } else {
+      const added = addSampleMoves();
+      toast(added ? "Added " + added + " fictional bookings to show peak-week capacity." : "Sample dates are already busy.");
+    }
+    save();
+    renderAdminMoves();
+  });
+
+  // "See how move-in works" on the package card scrolls to #demo and opens the tab.
+  $$("[data-open-movein]").forEach(link => link.addEventListener("click", () => show("movein")));
+
   if(state.profile)renderMatches();
 })();

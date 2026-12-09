@@ -10,3 +10,140 @@
 .package-dialog{max-width:500px;width:calc(100% - 30px);padding:0;border:0;border-radius:20px;box-shadow:0 25px 100px #04162a80}.package-dialog::backdrop{background:#071b3cb2}.dialog-inner{padding:35px}.dialog-x{float:right;background:transparent;border:0;font-size:2rem}.dialog-notice{padding:13px;background:#e8f4ff;border-radius:12px;color:#366085}.dialog-actions{justify-content:flex-end}.toast{position:fixed;z-index:30;right:24px;bottom:24px;max-width:350px;padding:16px 22px;background:#0d2b59;color:white;border-radius:12px;opacity:0;pointer-events:none;transform:translateY(20px);transition:.25s}.toast.visible{opacity:1;transform:translateY(0)}
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr}.hero-visual{max-width:600px}.steps-grid,.pricing-grid{grid-template-columns:1fr}.demo-shell{grid-template-columns:1fr}.demo-aside{display:none}.site-nav{display:none}.matches-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.container{padding:0 17px}.hero{padding:50px 0 70px}.hero-desc{font-size:1rem}.hero-visual{padding:16px}.stat-row{grid-template-columns:repeat(2,1fr)}.section{padding:60px 0}.form-grid{grid-template-columns:1fr}.priority-field{grid-column:auto}.panel-title-row{align-items:flex-start;flex-direction:column}.demo-panel{padding:17px}.demo-tabs{padding:10px 8px 0}.demo-tab{padding:12px 9px;font-size:.72rem}.footer-row,.closing-inner{flex-direction:column;align-items:flex-start}.hero-actions{align-items:stretch}.hero-actions .btn{width:100%}}
+
+/* ==========================================================================
+   Move-in concierge
+   "3. Move-in plan" tab, package-card link and Demo admin bookings/capacity.
+   Reuses the variables and card, button and pill patterns above.
+   ========================================================================== */
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.demo-tab:focus-visible,.movein-link:focus-visible,#panel-movein :focus-visible,.admin-moves :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#panel-movein .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* Package card link */
+.movein-link{display:inline-flex;align-items:center;gap:6px;margin-top:4px;color:#1257c1;font-weight:800;font-size:.88rem;text-decoration:underline;text-underline-offset:3px}
+.movein-link .icon{width:16px;height:16px}
+
+/* Layout and cards */
+.movein-stack{display:grid;gap:18px}
+.movein-card{border:1px solid var(--line);border-radius:19px;padding:22px;background:white;min-width:0}
+.movein-card-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:16px}
+.movein-card-head>div{flex:1;min-width:200px}
+.movein-card-head h4{font-family:'Plus Jakarta Sans',sans-serif;font-size:1.1rem;letter-spacing:-.02em;margin:3px 0 4px;color:var(--navy)}
+.movein-card-head p{font-size:.82rem;color:var(--muted);margin:0}
+.movein-step{flex-shrink:0;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#edf1ff;color:#326bd8;font-weight:900}
+.movein-fine-print{margin:22px 0 0}
+.move-buttons{display:inline-flex;flex-wrap:wrap;align-items:center;gap:10px}
+.status-pill{display:inline-block;background:#e7f2ff;color:#1964bd;border-radius:30px;padding:7px 11px;font-weight:800;font-size:.74rem;white-space:nowrap}
+.status-pill.done{background:#e2f7f0;color:#137b65}
+.tag{font-size:.66rem;font-weight:800;border-radius:20px;padding:4px 8px;background:#eef5fb;color:#4a6079;white-space:nowrap}
+.tag.shared{background:#ece5ff;color:#5a3fb0}
+.warn-pill,.illustrative-tag{background:#fff3dc;color:#7a4f00;border-radius:30px;padding:7px 10px;font-weight:800;font-size:.74rem;white-space:nowrap}
+
+/* Confirmed roommate banner */
+.roommate-banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:#f4f9ff}
+.roommate-banner>div{flex:1;min-width:200px}
+.roommate-banner .mini-eyebrow{color:#1770dd}
+.roommate-banner strong{display:block;font-size:1.05rem;color:var(--navy);margin-top:2px}
+.roommate-banner p{margin:4px 0 0;font-size:.78rem;color:var(--muted);line-height:1.5}
+
+/* A. Booking form and live estimate */
+.move-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,270px);gap:20px;align-items:start}
+/* Beside the estimate, fields go one per row so long labels like "Residence hall B (sample)" never clip */
+.move-layout .form-grid{grid-template-columns:1fr}
+@media(max-width:1000px){.move-layout{grid-template-columns:1fr}.move-layout .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.move-layout .form-action-row{grid-column:1/-1;padding-top:0}
+.move-fields{border:0;margin:0;padding:0;min-width:0}
+.move-fields[disabled] select,.move-fields[disabled] .chip,.move-fields[disabled] input[type=range]{opacity:.65;cursor:not-allowed}
+.field-hint{display:block;margin-top:6px;font-size:.72rem;font-weight:600;color:var(--muted)}
+.range-field output{color:var(--blue)}
+.range-field input{display:block;width:100%;margin-top:14px;accent-color:var(--blue)}
+.estimate-box{border:1px solid var(--line);border-radius:14px;background:#f7f9fc;padding:18px}
+.estimate-box h5{margin:0 0 8px;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:#1770dd}
+.estimate-total{margin:0 0 10px}
+.estimate-total strong{display:block;font-family:'Plus Jakarta Sans',sans-serif;font-size:1.8rem;color:var(--navy);letter-spacing:-.03em}
+.estimate-total span{font-size:.78rem;color:var(--muted)}
+.estimate-lines{list-style:none;margin:0;padding:0;font-size:.8rem}
+.estimate-lines li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.estimate-lines span{color:var(--muted)}
+.estimate-lines strong{text-align:right;white-space:nowrap}
+.estimate-included{margin:10px 0 0;background:#e2f7f0;color:#137b65;border-radius:10px;padding:9px 11px;font-size:.78rem;font-weight:800}
+.radius-notice{margin:10px 0 0;background:#fff6e5;color:#7a4f00;border:1px solid #f3d9a4;border-radius:10px;padding:10px 12px;font-size:.8rem;line-height:1.5}
+.booked-note{display:inline-flex;align-items:center;gap:6px;font-size:.84rem;font-weight:800;color:#137b65}
+
+/* B. Shared checklist */
+.dup-counter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.count-note{font-size:.78rem;color:var(--muted)}
+.checklist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.check-row{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}
+.check-row.has-dup{border-color:#f0b54a;background:#fffaf0}
+.check-item{display:flex;align-items:center;gap:6px}
+.check-item strong{font-size:.9rem;margin-right:auto}
+.roommate-plan{margin:0;font-size:.74rem;color:var(--muted);line-height:1.4}
+.seg{display:flex;gap:3px;border:1px solid #cfdded;border-radius:10px;padding:3px;margin:0;min-width:0;background:#f7f9fc}
+.seg label{flex:1;position:relative}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.seg span{display:block;text-align:center;padding:7px 4px;border-radius:7px;font-size:.78rem;font-weight:800;color:#4a6079;cursor:pointer}
+.seg input:checked+span{background:var(--blue);color:white}
+.seg input:focus-visible+span{outline:3px solid var(--navy);outline-offset:1px}
+.dup-flag{margin:0;font-size:.75rem;font-weight:800;color:#7a4f00}
+
+/* C. Partner discounts */
+.partner-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.partner-card{border:1px dashed #c3d3e8;border-radius:12px;padding:14px;background:#fbfdff}
+.partner-card strong{display:block;font-size:.84rem;color:var(--navy)}
+.partner-offer{margin:6px 0 4px;font-weight:800;color:#137b65;line-height:1.35}
+.partner-note{margin:0;font-size:.74rem;color:var(--muted);line-height:1.4}
+
+/* D. Move-day timeline */
+.timeline{list-style:none;margin:0;padding:0 0 0 7px}
+.timeline li{position:relative;padding:0 0 18px 24px;border-left:2px solid #cfe0f5}
+.timeline li:last-child{border-left-color:transparent;padding-bottom:0}
+.timeline li::before{content:"";position:absolute;left:-8px;top:2px;width:10px;height:10px;border-radius:50%;background:white;border:2px solid var(--blue)}
+.timeline li.meetup::before{background:var(--mint);border-color:#137b65}
+.tl-time{display:block;font-size:.74rem;font-weight:800;color:#1770dd}
+.timeline strong{display:block;font-size:.92rem;color:var(--navy)}
+.timeline p{margin:2px 0 0;font-size:.8rem;color:var(--muted);line-height:1.5}
+
+/* E. Parent updates */
+.parent-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:20px;align-items:start;margin-bottom:12px}
+.status-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.84rem}
+.status-steps li{display:flex;align-items:center;gap:10px;color:#6d7f95}
+.status-steps .dot{width:24px;height:24px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;border:2px solid #cfdded;background:white;font-size:.7rem;font-weight:800}
+.status-steps .dot .icon{width:13px;height:13px}
+.status-steps .done{color:#14243a}
+.status-steps .done .dot{background:#e2f7f0;border-color:var(--mint);color:#137b65}
+.status-steps .current{color:var(--navy);font-weight:800}
+.status-steps .current .dot{background:var(--blue);border-color:var(--blue);color:white}
+.phone{width:100%;max-width:320px;justify-self:center;border:8px solid var(--navy);border-radius:28px;background:#f2f6fb;overflow:hidden}
+.phone-top{background:var(--navy);color:white;text-align:center;font-size:.7rem;font-weight:800;letter-spacing:.06em;padding:4px 0 10px}
+.phone-feed{list-style:none;margin:0;padding:14px 12px;display:flex;flex-direction:column;gap:10px;min-height:200px;max-height:360px;overflow-y:auto}
+.phone-msg{background:white;border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:.8rem;line-height:1.5;box-shadow:0 2px 6px #1a39600d}
+.phone-msg b{display:block;font-size:.68rem;color:#1770dd;text-transform:uppercase;letter-spacing:.06em}
+.msg-time{display:block;margin-top:4px;font-size:.66rem;color:#6d7f95}
+.phone-empty{margin:auto 0;text-align:center;font-size:.78rem;color:var(--muted)}
+
+/* Demo admin: bookings and capacity */
+.admin-summary{flex-wrap:wrap}
+.admin-summary>div{min-width:130px}
+.admin-moves{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.admin-moves-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.admin-moves-head h4{font-family:'Plus Jakarta Sans',sans-serif;font-size:1.1rem;margin:0;color:var(--navy)}
+.capacity-note{font-size:.78rem;color:var(--muted);margin:0 0 12px}
+.capacity-list{display:grid;gap:12px;margin-bottom:12px}
+.capacity-label{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:.82rem;margin-bottom:6px}
+.capacity-label span{color:var(--muted);font-weight:700}
+.capacity-track{height:12px;border-radius:20px;background:#eef5fb;overflow:hidden}
+.capacity-track span{display:block;height:100%;border-radius:inherit;background:var(--blue);transition:width .3s}
+.capacity-row.warn .capacity-track span{background:#f0a030}
+.capacity-row.warn .capacity-label span{color:#7a4f00}
+.capacity-row.full .capacity-track span{background:#d6455d}
+.capacity-row.full .capacity-label span{color:#b7394c}
+.move-entry .status-pill{margin-top:2px}
+.sample-group{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.sample-group summary{cursor:pointer;padding:12px 0;font-size:.84rem;font-weight:800;color:#1257c1}
+.sample-group .admin-entry:last-child{border-bottom:0}
+.crew-field select{padding:10px 12px;border:1px solid #cfdded;border-radius:10px;background:white;color:#163653;font-weight:700}
+
+/* Cards and inner columns stack on phones */
+@media(max-width:700px){.move-layout,.move-layout .form-grid,.parent-layout,.checklist{grid-template-columns:1fr}.movein-card{padding:16px}.move-entry{flex-direction:column;align-items:stretch}.crew-field select{width:100%}#panel-movein .form-action-row .btn{width:100%}.move-buttons{width:100%}.move-buttons .btn{flex:1}}
