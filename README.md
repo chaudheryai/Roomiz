@@ -35,7 +35,8 @@ roomiz-github-starter/
 ├── data.js                  # Fictional candidate dataset
 ├── app.js                   # Match scoring, intro requests, package interest, local admin
 ├── assets/
-│   └── favicon.svg
+│   ├── favicon.svg
+│   └── roomiz_logo.png      # Logo (header, demo panel, footer, favicon)
 ├── .github/
 │   └── ISSUE_TEMPLATE/
 │       └── feature-request.md
@@ -51,7 +52,7 @@ roomiz-github-starter/
 - **Brand colors, font sizes, responsive layouts:** Edit `styles.css` (look for `:root`).
 - **Fictional roommate profiles:** Edit `data.js`. Keep them clearly labeled fictional.
 - **Compatibility weighting, search filters, actions:** Edit `app.js`.
-- **Price:** Current proposal is **$59.99** and **$119.99**. Update the visible pricing in `index.html` and labels in package buttons if the business model changes.
+- **Price:** Current pricing is **$59.99** (Roommate Match) and **$349.99** (Match + Move-In). Update the visible pricing in `index.html` and labels in package buttons if the business model changes.
 
 ### Matching explanation
 
@@ -73,4 +74,4 @@ GitHub Pages serves static files. **Do not use this prototype to collect real st
 
 ## Attribution and context
 
-Built around the Roomiz Activity 2 MVP plan (profile → curated shortlist → introduction request) and the team's proposed $0 / $59.99 / $119.99 offers. The optional matching shortlist and admin interface are a demonstration, not evidence of real customer traction.
+Built around the Roomiz Activity 2 MVP plan (profile → curated shortlist → introduction request) and the team's proposed $0 / $59.99 / $349.99 offers. The optional matching shortlist and admin interface are a demonstration, not evidence of real customer traction.
