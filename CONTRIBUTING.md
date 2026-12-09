@@ -1,6 +1,6 @@
 # Working together on Roomiz
 
-## Suggested assignments (editable)
+## Suggested assignments
 
 - **Imran (CEO):** Product direction, pitch copy, testing with class rubric.
 - **Daniyal (COO):** Candidate review workflow, intro request operations and acceptance criteria.
