@@ -1,6 +1,6 @@
 # Roomiz — Room Right. (Investor Demo)
 
-A polished **static, interactive roommate concierge prototype** designed for a UCR investor pitch. Includes a student questionnaire, fictional compatibility matches, mock introduction requests, a Move-in concierge plan (move booking, shared roommate checklist, move-day timeline and parent updates), proposed service packages and a browser-local admin preview with crew capacity.
+A polished **static, interactive roommate concierge prototype** designed for a UCR investor pitch. Includes a student questionnaire, fictional compatibility matches, mock introduction requests, a Move-in concierge plan (move booking, shared roommate checklist, move-day timeline and parent updates), proposed service packages and a browser-local admin preview with partner-crew capacity.
 
 > **Demo only:** All student names are fictional and all scores are illustrative. This prototype does **not** confirm UCR enrollment, verify identity, communicate with students, accept payment, place roommates, or store data in a real database. It is not affiliated with UC Riverside.
 
@@ -11,7 +11,7 @@ A polished **static, interactive roommate concierge prototype** designed for a U
 3. Scroll to **Interactive prototype** and complete the questionnaire.
 4. Click **Find my demo matches** and select **Request intro** on a sample profile.
 5. Click **3. Move-in plan**. Your most recent intro request becomes the *confirmed roommate (demo)*. Pick a home area, hall, date, arrival window and load size, watch the live crew-time estimate, then click **Book move (demo)**. Split the shared checklist (duplicates are flagged), review the generated move-day timeline, and click **Advance status (demo)** to step through the parent updates up to the week 4 check-in.
-6. Click **4. Demo admin** to see the local request (you can change its mock status) and the **Move-in bookings** section: assign a crew and check the per-date capacity bars. **Simulate peak move-in week** adds clearly fictional bookings so the bars turn amber and red.
+6. Click **4. Demo admin** to see the local request (you can change its mock status) and the **Move-in bookings** section: assign a partner crew and check the per-date partner-crew capacity bars. **Simulate peak move-in week** adds clearly fictional bookings so the bars turn amber and red.
 7. Visit **Packages** and click **Preview package interest**. Confirm in the popup to record a mock customer-interest action in Admin. **See how move-in works** on the Move-In card jumps straight to the Move-in plan tab.
 
 The prototype deliberately uses **localStorage**, so records stay in that browser and can be cleared with **Reset demo data** (which also clears move-in bookings and the checklist). Other teammates, browser sessions, or devices will **not** see the same requests.
@@ -53,7 +53,7 @@ roomiz-github-starter/
 - **Brand colors, font sizes, responsive layouts:** Edit `styles.css` (look for `:root`).
 - **Fictional roommate profiles:** Edit `data.js`. Keep them clearly labeled fictional.
 - **Compatibility weighting, search filters, actions:** Edit `app.js`.
-- **Move-in service area:** `const MOVE_RADIUS_MILES = 75;` at the top of the *Move-in concierge* section of `app.js`. Home areas farther than this show an "Outside our moving area" notice, are saved as partner-mover referrals, and don't use a crew slot. The same section holds the other move-in assumptions: crew count and moves per crew per day (4 × 3 = 12 slots per date), the crew-time formula (1.5 h base + 0.05 h per box + 0.25 h per large item + drive at 40 mph each way), and the sample home areas, halls, dates, checklist items and fictional partners.
+- **Move-in service area:** `const MOVE_RADIUS_MILES = 75;` at the top of the *Move-in concierge* section of `app.js`. Home areas farther than this show an "Outside our partner movers' area" notice, are saved as out-of-area referrals, and don't use a partner crew slot. Moves inside the radius would be performed by a licensed partner mover (California requires a permit to move household goods for pay). The same section holds the other move-in assumptions: partner crew count and moves per crew per day (4 × 3 = 12 slots per date), the crew-time formula (1.5 h base + 0.05 h per box + 0.25 h per large item + drive at 40 mph each way), and the sample home areas, halls, dates, checklist items and fictional partners.
 - **Price:** Current pricing is **$59.99** (Roommate Match) and **$349.99** (Match + Move-In). Update the visible pricing in `index.html` and labels in package buttons if the business model changes.
 
 ### Matching explanation
@@ -76,4 +76,4 @@ GitHub Pages serves static files. **Do not use this prototype to collect real st
 
 ## Attribution and context
 
-Built around the Roomiz Activity 2 MVP plan (profile → curated shortlist → introduction request) and the team's proposed $0 / $59.99 / $349.99 offers. The move-in booking, crew assignment, partner discounts and parent messages are simulated: nothing is booked, charged, dispatched or sent, and no partnerships exist yet. The optional matching shortlist and admin interface are a demonstration, not evidence of real customer traction.
+Built around the Roomiz Activity 2 MVP plan (profile → curated shortlist → introduction request) and the team's proposed $0 / $59.99 / $349.99 offers. The move-in booking, partner crew assignment, partner discounts and parent messages are simulated: nothing is booked, charged, dispatched or sent, and no partnerships exist yet. The optional matching shortlist and admin interface are a demonstration, not evidence of real customer traction.

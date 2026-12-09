@@ -94,10 +94,10 @@
      messages ever happen.
      ===================================================================== */
 
-  // Maximum distance (miles) from a student's home to UCR that our own crews cover.
+  // Maximum distance (miles) from a student's home to UCR that our partner movers cover.
   const MOVE_RADIUS_MILES = 75;
 
-  // Capacity assumption: 4 two-person crews, each completing about 3 moves per day.
+  // Capacity assumption: 4 two-person partner crews, each completing about 3 moves per day.
   const CREW_COUNT = 4;
   const MOVES_PER_CREW_PER_DAY = 3;
   const SLOTS_PER_DAY = CREW_COUNT * MOVES_PER_CREW_PER_DAY;
@@ -218,7 +218,7 @@
 
   const isComplete = (move) => move.status === MOVE_STATUSES[MOVE_STATUSES.length - 1];
 
-  // Slots taken on a date. Partner referrals don't use one of our crews.
+  // Slots taken on a date. Referrals outside the area don't use one of our partner crews.
   function slotsUsed(date, excludeId) {
     return state.moves.filter(m => m.date === date && !m.outsideRadius && m.id !== excludeId).length;
   }
@@ -263,7 +263,7 @@
       steps.push({ title, detail, start: clock, end: clock + minutes, meetup });
       clock += minutes;
     };
-    add("Crew arrives at home", "Two-person crew and van arrive at the start of your window.", 0);
+    add("Partner crew arrives at home", "Two licensed partner movers and a truck arrive at the start of your window.", 0);
     add("Loading", move.boxes + " boxes" + (largeCount ? " and " + plural(largeCount, "large item") : "") + " wrapped and loaded.", toSteps(handling * 0.45));
     add("Drive to campus", move.estimate.miles + " mi at about " + DRIVE_MPH + " mph.", toSteps(move.estimate.driveEachWayHours));
     add("Unload at " + hall, "Everything carried up to the room.", toSteps(handling * 0.35));
@@ -282,18 +282,18 @@
     const date = labelFor(MOVE_DATES, move.date);
     const arrival = labelFor(ARRIVAL_WINDOWS, move.window);
     const hall = labelFor(HALLS, move.hall);
-    const movers = move.outsideRadius ? "partner mover" : "crew";
+    const movers = move.outsideRadius ? "partner mover" : "partner moving crew";
     switch (status) {
       case "Booked":
         return move.outsideRadius
-          ? "Move-in day is set for " + date + ". Home is outside our moving area, so we're lining up a partner mover and will coordinate the day."
-          : "Move-in day is booked for " + date + ", " + arrival + ". A two-person crew and van will handle the move.";
+          ? "Move-in day is set for " + date + ". Home is outside our partner movers' area, so we're lining up another licensed mover and will coordinate the day."
+          : "Move-in day is booked for " + date + ", " + arrival + ". Our licensed moving partner will handle the move with a two-person crew and truck.";
       case "Crew assigned":
         return move.crew
-          ? "Crew " + move.crew + " is assigned to your student's move. We'll message you when they're on the way."
+          ? "Partner crew " + move.crew + " from our licensed moving partner is assigned to your student's move. We'll message you when they're on the way."
           : "The " + movers + " is confirmed for move-in day. We'll message you when they're on the way.";
       case "Picked up":
-        return "Everything is loaded: " + move.boxes + " boxes" + (move.largeItems.length ? " and " + plural(move.largeItems.length, "large item") : "") + ". The " + movers + " is heading out.";
+        return "Your " + movers + " has picked up the belongings: " + move.boxes + " boxes" + (move.largeItems.length ? " and " + plural(move.largeItems.length, "large item") : "") + ". They're heading out now.";
       case "En route": {
         if (move.outsideRadius) return "On the road to " + hall + ". The partner mover will share an arrival time.";
         const unload = moveTimeline(move)[3];
@@ -405,7 +405,7 @@
       actions = '<span class="booked-note">' + icon("check") + ' Booked (demo) for ' + safe(labelFor(MOVE_DATES, move.date)) + ', ' + safe(labelFor(ARRIVAL_WINDOWS, move.window)) + '.</span>' +
         (EDITABLE_STATUSES.includes(move.status)
           ? '<button type="button" class="btn btn-outline" id="edit-move">Edit booking</button>'
-          : '<span class="fine-print">Booking is locked once the crew has picked up.</span>');
+          : '<span class="fine-print">Booking is locked once the partner crew has picked up.</span>');
     }
 
     $("#movein-book").innerHTML =
@@ -431,10 +431,10 @@
           '<ul class="estimate-lines">' +
             '<li><span id="est-handling-label"></span><strong id="est-handling"></strong></li>' +
             '<li><span id="est-drive-label"></span><strong id="est-drive"></strong></li>' +
-            '<li><span>Crew</span><strong id="est-crew"></strong></li>' +
+            '<li><span>Movers</span><strong id="est-crew"></strong></li>' +
           '</ul>' +
           '<p class="estimate-included" id="est-included"></p>' +
-          '<p class="radius-notice hidden" id="est-radius">Outside our moving area. You still get coordination, the checklist and parent updates; we can refer a partner mover.</p>' +
+          '<p class="radius-notice hidden" id="est-radius">Outside our partner movers\' area. You still get coordination, the checklist and parent updates; we can refer another licensed mover.</p>' +
         '</div>' +
         '<div class="form-action-row">' + actions + '</div>' +
       '</form>';
@@ -474,7 +474,7 @@
     $("#boxes-out").textContent = input.boxes;
     const own = myBooking();
     const slotsLeft = SLOTS_PER_DAY - slotsUsed(input.date, own && own.id);
-    $("#date-slots").textContent = plural(slotsLeft, "crew slot") + " open on this date";
+    $("#date-slots").textContent = plural(slotsLeft, "partner crew slot") + " open on this date";
     $("#est-handling-label").textContent = "Load, unload and setup (" + BASE_HOURS + " h base + " + input.boxes + " boxes + " + plural(input.largeItems.length, "large item") + ")";
     $("#est-handling").textContent = formatHours(est.handlingHours);
     $("#est-drive-label").textContent = "Drive time, each way (" + est.miles + " mi at " + DRIVE_MPH + " mph)";
@@ -487,8 +487,8 @@
       $("#est-included").textContent = "Coordination, checklist and parent updates still included";
     } else {
       $("#est-total").textContent = formatHours(est.totalHours);
-      $("#est-total-label").textContent = "estimated crew time, including both drives";
-      $("#est-crew").textContent = "2-person crew + van";
+      $("#est-total-label").textContent = "estimated partner crew time, including both drives";
+      $("#est-crew").textContent = "Licensed partner crew (2 movers + truck)";
       $("#est-included").textContent = "Included in Match + Move-In ($349.99)";
     }
   }
@@ -624,13 +624,13 @@
     if (move.outsideRadius) {
       section.innerHTML =
         cardHead("D", "timeline-heading", "Move-day timeline", "Built from your booking.") +
-        '<p class="radius-notice">Your home area is outside our moving area, so the partner mover sets the move-day schedule. We would add it here once confirmed (demo).</p>';
+        '<p class="radius-notice">Your home area is outside our partner movers\' area, so the referred mover sets the move-day schedule. We would add it here once confirmed (demo).</p>';
       return;
     }
 
     const steps = moveTimeline(move);
     section.innerHTML =
-      cardHead("D", "timeline-heading", "Move-day timeline", "Built from your booking. Times assume the crew arrives at the start of the " + labelFor(ARRIVAL_WINDOWS, move.window) + " window.") +
+      cardHead("D", "timeline-heading", "Move-day timeline", "Built from your booking. Times assume the partner crew arrives at the start of the " + labelFor(ARRIVAL_WINDOWS, move.window) + " window.") +
       '<ol class="timeline">' + steps.map(step =>
         '<li' + (step.meetup ? ' class="meetup"' : "") + '><span class="tl-time">' + stepTime(step) + '</span><strong>' + safe(step.title) + '</strong><p>' + safe(step.detail) + '</p></li>'
       ).join("") + '</ol>';
@@ -719,7 +719,7 @@
     const text = used + " of " + SLOTS_PER_DAY + " slots used";
     return '<div class="capacity-row ' + level + '">' +
       '<div class="capacity-label"><strong>' + safe(date.label) + '</strong><span>' + text + (level === "full" ? " · Full" : "") + '</span></div>' +
-      '<div class="capacity-track" role="progressbar" aria-label="' + safe(date.label) + ' capacity" aria-valuemin="0" aria-valuemax="' + SLOTS_PER_DAY + '" aria-valuenow="' + used + '" aria-valuetext="' + text + '">' +
+      '<div class="capacity-track" role="progressbar" aria-label="' + safe(date.label) + ' partner crew capacity" aria-valuemin="0" aria-valuemax="' + SLOTS_PER_DAY + '" aria-valuenow="' + used + '" aria-valuetext="' + text + '">' +
       '<span style="width:' + Math.min(100, Math.round(ratio * 100)) + '%"></span></div></div>';
   }
 
@@ -740,9 +740,9 @@
       for (let crew = 1; crew <= CREW_COUNT; crew++) {
         const load = crewLoad(crew, move.date, move.id);
         const full = load >= MOVES_PER_CREW_PER_DAY && move.crew !== crew;
-        crewOptions.push('<option value="' + crew + '"' + (move.crew === crew ? " selected" : "") + (full ? " disabled" : "") + '>Crew ' + crew + (full ? " (full)" : " · " + load + "/" + MOVES_PER_CREW_PER_DAY + " that day") + '</option>');
+        crewOptions.push('<option value="' + crew + '"' + (move.crew === crew ? " selected" : "") + (full ? " disabled" : "") + '>Partner crew ' + crew + (full ? " (full)" : " · " + load + "/" + MOVES_PER_CREW_PER_DAY + " that day") + '</option>');
       }
-      crewControl = '<label class="crew-field"><span class="visually-hidden">Crew for ' + safe(who) + '</span>' +
+      crewControl = '<label class="crew-field"><span class="visually-hidden">Partner crew for ' + safe(who) + '</span>' +
         '<select class="crew-select" data-move-id="' + safe(move.id) + '">' + crewOptions.join("") + '</select></label>';
     }
 
@@ -753,7 +753,7 @@
   function renderAdminMoves() {
     $("#move-count").textContent = state.moves.length;
     $("#admin-capacity").innerHTML =
-      '<p class="capacity-note">Capacity per move-in date: ' + CREW_COUNT + ' crews × ' + MOVES_PER_CREW_PER_DAY + ' moves/day = ' + SLOTS_PER_DAY + ' slots. Partner referrals don\'t use a slot.</p>' +
+      '<p class="capacity-note">Partner crew capacity per move-in date: ' + CREW_COUNT + ' partner crews × ' + MOVES_PER_CREW_PER_DAY + ' moves/day = ' + SLOTS_PER_DAY + ' slots. Out-of-area referrals don\'t use a slot.</p>' +
       '<div class="capacity-list">' + MOVE_DATES.map(capacityRowHtml).join("") + '</div>';
 
     // Real demo bookings are listed first; sample bookings sit in a collapsible
@@ -779,7 +779,7 @@
     const crew = Number(select.value);
     if (!move || !crew) return;
     if (crewLoad(crew, move.date, move.id) >= MOVES_PER_CREW_PER_DAY) {
-      toast("Crew " + crew + " already has " + MOVES_PER_CREW_PER_DAY + " moves that day.");
+      toast("Partner crew " + crew + " already has " + MOVES_PER_CREW_PER_DAY + " moves that day.");
       select.value = move.crew || "";
       return;
     }
@@ -791,7 +791,7 @@
     save();
     renderAdminMoves();
     $('.crew-select[data-move-id="' + move.id + '"]')?.focus();
-    toast("Crew " + crew + " assigned (demo). No real crew was dispatched.");
+    toast("Partner crew " + crew + " assigned (demo). No real crew was dispatched.");
   }
 
   // Fills the sample dates with fictional bookings so the capacity bars show
