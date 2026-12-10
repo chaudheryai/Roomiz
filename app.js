@@ -4,6 +4,9 @@
   const KEY = "roomiz-demo-v1";
   let state; try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
   state.requests ||= []; state.interests ||= [];
+  // Outside candidates start from the fictional samples in data.js.
+  const outsideSamples = () => JSON.parse(JSON.stringify(window.ROOMIZ_OUTSIDE_SAMPLES || []));
+  if (!Array.isArray(state.outside)) state.outside = outsideSamples();
   let pendingPackage = "";
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
   const toast = (message) => { const el = $("#toast"); el.textContent=message; el.classList.add("visible"); clearTimeout(window.roomizToastTimer); window.roomizToastTimer=setTimeout(()=>el.classList.remove("visible"),3500); };
@@ -15,6 +18,7 @@
     $$(".demo-panel").forEach(p=>p.classList.toggle("hidden",p.id!=="panel-"+view));
     if(view==="admin") renderAdmin();
     if(view==="movein") renderMoveIn();
+    if(view==="outside") renderOutside();
   }
   tabs.forEach(b=>b.addEventListener("click",()=>show(b.dataset.view)));
   $("#go-profile")?.addEventListener("click",()=>show("profile"));
@@ -26,17 +30,34 @@
     if(e.target.name==="priority" && $$('input[name="priority"]:checked').length>3) {e.target.checked=false;$("#form-note").textContent="Choose up to three priorities."; } else {$("#form-note").textContent="";}
   });
   $("#budget-field").classList.add("hidden");
-  function rank(candidate,profile) {
-    let score=0,max=0;
-    const weights={sleep:3,clean:3,noise:3,study:2,guests:2};
-    for(const field of Object.keys(weights)){
-      const w=weights[field]*(profile.priority.includes(field)?2:1);
+  /* ---------- Shared matching (Roomiz users and outside candidates) ---------- */
+  const MATCH_WEIGHTS={sleep:3,clean:3,noise:3,study:2,guests:2};
+  const FACTOR_LABELS={sleep:"bedtime",clean:"cleanliness",noise:"noise",study:"study style",guests:"guests"};
+  // With fewer known lifestyle factors than this, no score is shown at all.
+  const MIN_SCORE_FACTORS=2;
+  const known=(v)=>v!==undefined&&v!==null&&v!=="";
+  // Scores only the factors we know. Roomiz users always have all five;
+  // outside candidates may not, which gives a "limited" or "none" result.
+  function compatibility(candidate,profile){
+    let score=0,max=0;const missing=[];
+    for(const field of Object.keys(MATCH_WEIGHTS)){
+      if(!known(candidate[field])){missing.push(field);continue;}
+      const w=MATCH_WEIGHTS[field]*(profile.priority.includes(field)?2:1);
       let similarity;
       if(field==="clean"||field==="noise")similarity=Math.max(0,1-Math.abs(Number(profile[field])-Number(candidate[field]))/4);
       else similarity=profile[field]===candidate[field]?1:0.45;
       score+=similarity*w;max+=w;
     }
-    return Math.round(65+35*(score/max));
+    const total=Object.keys(MATCH_WEIGHTS).length,factors=total-missing.length;
+    if(factors<MIN_SCORE_FACTORS)return {score:null,level:"none",factors,total,missing};
+    return {score:Math.round(65+35*(score/max)),level:missing.length?"limited":"full",factors,total,missing};
+  }
+  // The same housing and budget filter for both lists. Unknown values never exclude anyone.
+  function fitIssues(candidate,profile){
+    const issues=[];
+    if(known(candidate.housing)&&candidate.housing!=="either"&&candidate.housing!==profile.housing)issues.push("Wants a different housing type");
+    if(profile.housing==="apartment"&&known(candidate.budget)&&Number(candidate.budget)>Number(profile.budget))issues.push("Budget above the profile's max rent");
+    return issues;
   }
   $("#profile-form").addEventListener("submit", e=>{
     e.preventDefault();
@@ -56,8 +77,8 @@
       $("#go-profile").addEventListener("click",()=>show("profile"));
       return;
     }
-    const results=(window.ROOMIZ_CANDIDATES||[]).filter(c=>c.housing===p.housing && (p.housing!=="apartment"||c.budget<=Number(p.budget))).map(c=>({...c,score:rank(c,p)})).sort((a,b)=>b.score-a.score).slice(0,5);
-    $("#matches-area").innerHTML=results.length ? '<div class="matches-grid">'+results.map(c=>'<article class="candidate-card"><div class="candidate-heading"><span class="avatar">'+safe(c.name[0])+'</span><div><strong>'+safe(c.name)+'</strong><p>Fictional UCR demo candidate</p></div><span class="match-pill">'+c.score+'%*</span></div><p>'+safe(c.bio)+'</p><div class="candidate-facts"><span>Sleep: '+safe(c.sleep)+'</span><span>Cleanliness: '+c.clean+'/5</span><span>Noise: '+c.noise+'/5</span></div><button class="btn btn-outline request-intro" data-id="'+safe(c.id)+'">Request intro '+icon("arrow")+'</button></article>').join("")+'</div><p class="fine-print">*Scores are illustrative comparisons, not scientific probabilities. No real introductions occur.</p>' : '<p>No sample candidates meet these criteria. Adjust your preferences to try again.</p>';
+    const results=(window.ROOMIZ_CANDIDATES||[]).filter(c=>!fitIssues(c,p).length).map(c=>({...c,score:compatibility(c,p).score})).sort((a,b)=>b.score-a.score).slice(0,5);
+    $("#matches-area").innerHTML=results.length ? '<div class="matches-grid">'+results.map(c=>'<article class="candidate-card"><div class="candidate-heading"><span class="avatar">'+safe(c.name[0])+'</span><div><strong>'+safe(c.name)+'</strong><p><span class="roomiz-badge">Roomiz profile</span> Fictional UCR demo candidate</p></div><span class="match-pill">'+c.score+'%*</span></div><p>'+safe(c.bio)+'</p><div class="candidate-facts"><span>Sleep: '+safe(c.sleep)+'</span><span>Cleanliness: '+c.clean+'/5</span><span>Noise: '+c.noise+'/5</span></div><button class="btn btn-outline request-intro" data-id="'+safe(c.id)+'">Request intro '+icon("arrow")+'</button></article>').join("")+'</div><p class="fine-print">*Scores are illustrative comparisons, not scientific probabilities. No real introductions occur.</p>' : '<p>No sample candidates meet these criteria. Adjust your preferences to try again.</p>';
     $$(".request-intro").forEach(btn=>btn.addEventListener("click",()=>{
       const c=(window.ROOMIZ_CANDIDATES||[]).find(x=>x.id===btn.dataset.id);
       if(!c)return;
@@ -74,6 +95,7 @@
     $("#admin-list").innerHTML=entries.length ? entries.map(e=>'<div class="admin-entry"><div><strong>'+safe(e.kind)+': '+safe(e.label)+'</strong><p>'+safe(e.status)+'</p></div>'+(e.kind==="Request"?'<button class="btn btn-outline status-button" data-index="'+e.index+'">Mark reviewed</button>':"")+'</div>').join("") : '<p class="empty-admin">No demo activity yet. Complete the questionnaire and click Request Intro or preview a package.</p>';
     $$(".status-button").forEach(btn=>btn.addEventListener("click",()=>{state.requests[Number(btn.dataset.index)].status="Reviewed (demo)";save();renderAdmin();}));
     renderAdminMoves();
+    renderAdminOutside();
   }
   $$(".package-interest").forEach(btn=>btn.addEventListener("click",()=>{
     pendingPackage=btn.dataset.package;$("#dialog-description").textContent="Preview an interest request for "+pendingPackage+". No purchase or payment will take place.";
@@ -84,7 +106,7 @@
   $("#dialog-confirm").addEventListener("click",()=>{
     state.interests.push({name:pendingPackage,when:new Date().toLocaleString()});save();$("#package-dialog").close();toast("Mock package interest saved. View it in Demo Admin.");
   });
-  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests, package interest, move-in bookings and checklist on this browser?")){state={requests:[],interests:[],moves:[],checklist:{}};editingMove=false;save();renderAdmin();renderMatches();renderMoveIn();toast("Demo data cleared.");}});
+  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests, package interest, move-in bookings, checklist and outside candidates on this browser?")){state={requests:[],interests:[],moves:[],checklist:{},outside:outsideSamples(),showInternal:state.showInternal};editingMove=false;editingOutsideId=null;save();renderAdmin();renderMatches();renderMoveIn();renderOutside();toast("Demo data cleared.");}});
 
   /* =====================================================================
      Move-in concierge (demo)
@@ -849,6 +871,389 @@
 
   // "See how move-in works" on the package card scrolls to #demo and opens the tab.
   $$("[data-open-movein]").forEach(link => link.addEventListener("click", () => show("movein")));
+
+  /* =====================================================================
+     Found elsewhere: outside candidates (internal)
+     Possible roommates the team found outside Roomiz. Kept apart from
+     Roomiz profiles (own tab, own storage in state.outside, own styling)
+     but scored and filtered with the same compatibility() and fitIssues()
+     as the matches tab. The tab stays hidden until it's switched on in
+     Demo admin. That only hides it: this static demo has no access control.
+     ===================================================================== */
+
+  // Where we found someone. To add a source, add a line here: the filter,
+  // the form and the labels pick it up. Records whose source is later
+  // removed still show, under their saved id.
+  const OUTSIDE_SOURCES = [
+    { id: "admitted-group", label: "Admitted-student group" },
+    { id: "reddit", label: "Reddit" },
+    { id: "facebook", label: "Facebook" },
+    { id: "candidate-pool", label: "Candidate pool" }
+  ];
+
+  const CONTACT_STATUSES = [
+    { id: "not-contacted", label: "Not contacted" },
+    { id: "reached-out", label: "Reached out" },
+    { id: "responded", label: "Responded" },
+    { id: "joined", label: "Joined Roomiz" },
+    { id: "not-interested", label: "Not interested" }
+  ];
+
+  // Why we're allowed to hold this record. Required on every record.
+  const INFO_BASIS = [
+    { id: "public", label: "They posted it publicly" },
+    { id: "direct", label: "They shared it with us directly" }
+  ];
+
+  const HOUSING_PREFS = [
+    { id: "dorm", label: "Residence hall" },
+    { id: "apartment", label: "Off-campus apartment" },
+    { id: "either", label: "Either" }
+  ];
+
+  // Lifestyle answers use the questionnaire's own options, so both lists are scored on the same scale.
+  const questionOptions = (name) => [...$('#profile-form select[name="' + name + '"]').options].map(o => ({ id: o.value, label: o.textContent }));
+  const LIFESTYLE_FIELDS = Object.keys(MATCH_WEIGHTS).map(id => ({ id, options: questionOptions(id) }));
+  const LIFESTYLE_TITLES = { sleep: "Bedtime", clean: "Cleanliness", noise: "Noise tolerance", study: "Study style", guests: "Guests in shared space" };
+  const FACT_TITLES = { sleep: "Bedtime", clean: "Cleanliness", noise: "Noise", study: "Study", guests: "Guests" };
+
+  let outsideFilters = { source: "", status: "", fits: false };
+  let editingOutsideId = null; // null: form closed; "new": adding; otherwise the record being edited
+  let convertedOpen = false;
+  let linkingId = null;
+
+  const roomizUsers = () => window.ROOMIZ_CANDIDATES || [];
+  const todayIso = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+  const formatDay = (iso) => iso ? new Date(iso + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+  const normalizeHandle = (s) => String(s || "").toLowerCase().replace(/^u\//, "").replace(/[^a-z0-9]/g, "");
+  const isWebLink = (s) => { try { return ["http:", "https:"].includes(new URL(s).protocol); } catch { return false; } };
+  const activeOutside = () => state.outside.filter(r => !r.linkedUserId);
+  const linkedOutside = () => state.outside.filter(r => r.linkedUserId);
+
+  // Same person recorded twice: same post/profile link, or same handle from the same source.
+  function findDuplicate(record) {
+    return state.outside.find(r => r.id !== record.id && (
+      (record.link && r.link && r.link.trim().toLowerCase() === record.link.trim().toLowerCase()) ||
+      (r.source === record.source && normalizeHandle(r.handle) === normalizeHandle(record.handle))
+    ));
+  }
+
+  // Roomiz accounts whose first name or handle appears in the outside handle.
+  function looksLike(record, user) {
+    const handle = normalizeHandle(record.handle);
+    const first = normalizeHandle(user.name.split(" ")[0]);
+    return first.length > 2 && handle.includes(first);
+  }
+
+  /* ---------- Tab and filters (static markup in index.html) ---------- */
+
+  function applyInternalVisibility() {
+    $("#tab-outside").classList.toggle("hidden", !state.showInternal);
+    if (!state.showInternal && !$("#panel-outside").classList.contains("hidden")) show("admin");
+  }
+
+  const selectOptions = (list, selected, blankLabel) =>
+    (blankLabel !== undefined ? '<option value="">' + safe(blankLabel) + '</option>' : "") +
+    list.map(item => '<option value="' + safe(item.id) + '"' + (String(item.id) === String(selected) ? " selected" : "") + '>' + safe(item.label) + '</option>').join("");
+
+  $("#outside-source").innerHTML = selectOptions(OUTSIDE_SOURCES, "", "All sources");
+  $("#outside-status").innerHTML = selectOptions(CONTACT_STATUSES.filter(s => s.id !== "joined"), "", "All open statuses");
+  $("#outside-source").addEventListener("change", e => { outsideFilters.source = e.target.value; renderOutsideList(); });
+  $("#outside-status").addEventListener("change", e => { outsideFilters.status = e.target.value; renderOutsideList(); });
+  $("#outside-fit").addEventListener("change", e => { outsideFilters.fits = e.target.checked; renderOutsideList(); });
+  $("#outside-add").addEventListener("click", () => { editingOutsideId = "new"; renderOutsideForm(); $("#outside-form input[name=handle]").focus(); });
+
+  function renderOutside() {
+    const p = state.profile;
+    $("#outside-fit").disabled = !p;
+    if (!p) { $("#outside-fit").checked = false; outsideFilters.fits = false; }
+    $("#outside-scoring").innerHTML = p
+      ? icon("star") + ' Scored against the demo profile with the same compatibility formula as <strong>2. Your matches</strong>. Missing lifestyle answers give a <em>limited info</em> score.'
+      : icon("star") + ' Complete <strong>1. Your profile</strong> to score these candidates against it.';
+    renderOutsideForm();
+    renderOutsideList();
+  }
+
+  /* ---------- Candidate cards ---------- */
+
+  function scoreHtml(record) {
+    const p = state.profile;
+    if (!p) return { pill: '<span class="score-pill">No profile yet</span>', note: "" };
+    const result = compatibility(record, p);
+    const missing = result.missing.map(f => FACTOR_LABELS[f]).join(", ");
+    if (result.level === "none") {
+      return {
+        pill: '<span class="score-pill">Not enough info</span>',
+        note: "Not enough info to score: we know " + result.factors + " of " + result.total + " lifestyle answers and need at least " + MIN_SCORE_FACTORS + "."
+      };
+    }
+    if (result.level === "limited") {
+      return {
+        pill: '<span class="match-pill limited" title="Limited info: based on ' + result.factors + ' of ' + result.total + ' factors">~' + result.score + '%* <span>limited</span></span>',
+        note: "Limited info: scored on " + result.factors + " of " + result.total + " lifestyle answers. Unknown: " + missing + "."
+      };
+    }
+    return { pill: '<span class="match-pill">' + result.score + '%*</span>', note: "" };
+  }
+
+  function outsideCardHtml(record) {
+    const p = state.profile;
+    const score = scoreHtml(record);
+    const issues = p ? fitIssues(record, p) : [];
+    const facts = LIFESTYLE_FIELDS.map(f => {
+      const value = record[f.id];
+      return known(value)
+        ? '<span>' + safe(FACT_TITLES[f.id]) + ': ' + safe(labelFor(f.options, String(value))) + '</span>'
+        : '<span class="unknown">' + safe(FACT_TITLES[f.id]) + ': unknown</span>';
+    }).join("");
+    const detail = (label, value) => '<div><dt>' + label + '</dt><dd>' + (known(value) ? safe(value) : '<span class="unknown">Unknown</span>') + '</dd></div>';
+    const link = isWebLink(record.link)
+      ? '<a class="outside-link" href="' + safe(record.link) + '" target="_blank" rel="noopener noreferrer nofollow">Original post or profile ↗</a>'
+      : '<span class="unknown">No link saved</span>';
+
+    return '<article class="candidate-card outside-card" data-id="' + safe(record.id) + '">' +
+      '<div class="candidate-heading"><span class="avatar outside-avatar" aria-hidden="true">' + safe((String(record.handle).replace(/^u\//, "") || "?")[0].toUpperCase()) + '</span>' +
+        '<div><strong>' + safe(record.handle) + '</strong><p><span class="outside-badge">Found elsewhere · not a Roomiz user</span></p></div>' + score.pill + '</div>' +
+      '<div class="outside-meta"><span class="source-tag" data-source="' + safe(record.source) + '">' + safe(labelFor(OUTSIDE_SOURCES, record.source)) + '</span>' +
+        '<span>Found ' + safe(formatDay(record.foundOn)) + '</span>' + link + '</div>' +
+      '<dl class="outside-details">' +
+        detail("School", record.school) +
+        detail("Move-in", formatDay(record.moveIn)) +
+        detail("Budget", known(record.budget) ? "$" + Number(record.budget).toLocaleString() + "/mo" : "") +
+        detail("Housing", known(record.housing) ? labelFor(HOUSING_PREFS, record.housing) : "") +
+        detail("Location", record.location) +
+      '</dl>' +
+      '<div class="candidate-facts">' + facts + '</div>' +
+      (record.notes ? '<p class="outside-notes">' + safe(record.notes) + '</p>' : "") +
+      (score.note ? '<p class="score-note">' + safe(score.note) + '</p>' : "") +
+      (issues.length ? '<p class="fit-note">' + safe(issues.join(". ")) + '.</p>' : "") +
+      '<p class="basis-note">' + icon("shield") + ' ' + safe(labelFor(INFO_BASIS, record.basis)) + '</p>' +
+      '<div class="outside-actions">' +
+        '<label class="status-field">Contact status<select class="contact-status" data-id="' + safe(record.id) + '">' + selectOptions(CONTACT_STATUSES, record.status) + '</select></label>' +
+        '<span class="move-buttons">' +
+          '<button type="button" class="btn btn-outline btn-small outside-link-account" data-id="' + safe(record.id) + '">Link to Roomiz account</button>' +
+          '<button type="button" class="btn btn-outline btn-small outside-edit" data-id="' + safe(record.id) + '">Edit</button>' +
+          '<button type="button" class="text-button outside-delete" data-id="' + safe(record.id) + '">Delete</button>' +
+        '</span>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function linkedEntryHtml(record) {
+    const user = byId(roomizUsers(), record.linkedUserId);
+    return '<div class="admin-entry"><div><strong>' + safe(record.handle) + ' → ' + safe(user ? user.name : record.linkedUserId) + '</strong>' +
+      '<p>' + safe(labelFor(OUTSIDE_SOURCES, record.source)) + ' · found ' + safe(formatDay(record.foundOn)) + ' · linked ' + safe(formatDay(record.linkedAt)) + '</p>' +
+      '<span class="roomiz-badge">Merged into Roomiz profile</span></div>' +
+      '<button type="button" class="btn btn-outline btn-small outside-unlink" data-id="' + safe(record.id) + '">Unlink</button></div>';
+  }
+
+  function renderOutsideList() {
+    const p = state.profile;
+    let list = activeOutside()
+      .filter(r => !outsideFilters.source || r.source === outsideFilters.source)
+      .filter(r => !outsideFilters.status || r.status === outsideFilters.status)
+      .filter(r => !(outsideFilters.fits && p) || !fitIssues(r, p).length);
+    // Best scores first, then unscored ones; "Not interested" always last; ties newest first.
+    const scoreOf = (r) => (p ? compatibility(r, p).score : null) ?? -1;
+    const parked = (r) => r.status === "not-interested" ? 1 : 0;
+    list = list.sort((a, b) => parked(a) - parked(b) || scoreOf(b) - scoreOf(a) || String(b.foundOn).localeCompare(String(a.foundOn)));
+
+    const total = activeOutside().length;
+    let html = '<p class="outside-count">' + plural(list.length, "outside candidate") + (list.length !== total ? " of " + total + " shown" : "") + '</p>';
+    html += list.length
+      ? '<div class="matches-grid">' + list.map(outsideCardHtml).join("") + '</div><p class="fine-print">*Scores are illustrative and use the same formula as Roomiz matches. ~ marks a limited-info score.</p>'
+      : '<div class="empty-state"><div class="empty-icon">' + icon("search") + '</div><strong>No outside candidates here</strong><p>' + (total ? "Change the filters to see more." : "Add someone you found in a group, on Reddit or Facebook, or from the candidate pool.") + '</p></div>';
+
+    const linked = linkedOutside();
+    if (linked.length) {
+      html += '<details class="sample-group" id="outside-converted"' + (convertedOpen ? " open" : "") + '><summary>' +
+        plural(linked.length, "candidate") + ' joined Roomiz and linked to their account</summary>' + linked.map(linkedEntryHtml).join("") + '</details>';
+    }
+    $("#outside-list").innerHTML = html;
+
+    $("#outside-converted")?.addEventListener("toggle", e => { convertedOpen = e.target.open; });
+    $$(".contact-status").forEach(select => select.addEventListener("change", () => changeContactStatus(select)));
+    $$(".outside-link-account").forEach(btn => btn.addEventListener("click", () => openLinkDialog(btn.dataset.id)));
+    $$(".outside-edit").forEach(btn => btn.addEventListener("click", () => {
+      editingOutsideId = btn.dataset.id;
+      renderOutsideForm();
+      $("#outside-form-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("#outside-form input[name=handle]").focus();
+    }));
+    $$(".outside-delete").forEach(btn => btn.addEventListener("click", () => deleteOutside(btn.dataset.id)));
+    $$(".outside-unlink").forEach(btn => btn.addEventListener("click", () => unlinkOutside(btn.dataset.id)));
+  }
+
+  function changeContactStatus(select) {
+    const record = byId(state.outside, select.dataset.id);
+    if (!record) return;
+    // "Joined Roomiz" is only reached by linking, so the record can't drift from the account.
+    if (select.value === "joined") { select.value = record.status; openLinkDialog(record.id); return; }
+    record.status = select.value;
+    save();
+    toast("Contact status for " + record.handle + ": " + labelFor(CONTACT_STATUSES, record.status) + ".");
+    if (outsideFilters.status) renderOutsideList();
+  }
+
+  function deleteOutside(id) {
+    const record = byId(state.outside, id);
+    if (!record || !confirm("Delete the record for " + record.handle + "? This removes everything we saved about them.")) return;
+    state.outside = state.outside.filter(r => r.id !== id);
+    if (editingOutsideId === id) editingOutsideId = null;
+    save();
+    renderOutside();
+    toast("Record deleted.");
+  }
+
+  /* ---------- Add and edit form ---------- */
+
+  function renderOutsideForm() {
+    const wrap = $("#outside-form-wrap");
+    if (!editingOutsideId) { wrap.innerHTML = ""; return; }
+    const isNew = editingOutsideId === "new";
+    const r = isNew ? { foundOn: todayIso(), status: "not-contacted", source: OUTSIDE_SOURCES[0].id } : byId(state.outside, editingOutsideId);
+    if (!r) { editingOutsideId = null; wrap.innerHTML = ""; return; }
+    const val = (v) => known(v) ? safe(v) : "";
+    const lifestyle = LIFESTYLE_FIELDS.map(f =>
+      '<label class="field">' + safe(LIFESTYLE_TITLES[f.id]) + '<select name="' + f.id + '">' + selectOptions(f.options, r[f.id], "Unknown") + '</select></label>'
+    ).join("");
+
+    wrap.innerHTML =
+      '<section class="movein-card outside-form-card" aria-labelledby="outside-form-heading">' +
+        cardHead(isNew ? "+" : "✎", "outside-form-heading", isNew ? "Add an outside candidate" : "Edit " + r.handle,
+          "Only what they posted publicly or told us directly. Leave anything you don't know blank: blanks are scored as unknown, never guessed.") +
+        '<form id="outside-form" class="outside-form" novalidate>' +
+          '<div class="form-grid">' +
+            '<label class="field">Name or handle *<input name="handle" required maxlength="80" value="' + val(r.handle) + '" placeholder="e.g. u/sleepy_bear or Jamie R."/></label>' +
+            '<label class="field">Source *<select name="source" required>' + selectOptions(OUTSIDE_SOURCES, r.source) + '</select></label>' +
+            '<label class="field">Link to original post or profile<input name="link" type="url" maxlength="300" value="' + val(r.link) + '" placeholder="https://…"/></label>' +
+            '<label class="field">Date found *<input name="foundOn" type="date" required value="' + val(r.foundOn) + '"/></label>' +
+            '<label class="field">School<input name="school" maxlength="80" value="' + val(r.school) + '"/></label>' +
+            '<label class="field">Move-in date<input name="moveIn" type="date" value="' + val(r.moveIn) + '"/></label>' +
+            '<label class="field">Monthly budget ($)<input name="budget" type="number" min="0" step="25" value="' + val(r.budget) + '"/></label>' +
+            '<label class="field">Housing preference<select name="housing">' + selectOptions(HOUSING_PREFS, r.housing, "Unknown") + '</select></label>' +
+            '<label class="field wide">Location preference<input name="location" maxlength="120" value="' + val(r.location) + '" placeholder="e.g. walking distance to campus"/></label>' +
+          '</div>' +
+          '<fieldset class="outside-fieldset"><legend>Lifestyle (used for scoring)</legend><div class="form-grid">' + lifestyle + '</div></fieldset>' +
+          '<label class="field wide">Lifestyle notes<textarea name="notes" rows="3" maxlength="500" placeholder="What they said about themselves, in brief.">' + val(r.notes) + '</textarea>' +
+            '<span class="field-hint">Skip health, religion, ethnicity, sexuality and other sensitive details even if they posted them, and never add phone numbers or emails.</span></label>' +
+          '<div class="form-grid">' +
+            '<label class="field">Contact status<select name="status">' + selectOptions(CONTACT_STATUSES.filter(s => s.id !== "joined" || r.status === "joined"), r.status) + '</select></label>' +
+            '<label class="field">Where this info came from *<select name="basis" required>' + selectOptions(INFO_BASIS, r.basis, "Choose one") + '</select></label>' +
+          '</div>' +
+          '<p class="form-note" id="outside-form-note" aria-live="polite"></p>' +
+          '<div class="form-action-row"><span class="fine-print">Saved in this browser only.</span>' +
+            '<span class="move-buttons"><button type="button" class="btn btn-outline" id="outside-cancel">Cancel</button>' +
+            '<button type="submit" class="btn btn-primary">' + (isNew ? "Add candidate" : "Save changes") + '</button></span></div>' +
+        '</form>' +
+      '</section>';
+
+    $("#outside-cancel").addEventListener("click", () => { editingOutsideId = null; renderOutsideForm(); $("#outside-add").focus(); });
+    $("#outside-form").addEventListener("submit", e => { e.preventDefault(); saveOutside(); });
+  }
+
+  function saveOutside() {
+    const form = new FormData($("#outside-form"));
+    const text = (name) => String(form.get(name) || "").trim();
+    const note = $("#outside-form-note");
+    const data = {
+      handle: text("handle"), source: text("source"), link: text("link"), foundOn: text("foundOn"),
+      school: text("school"), moveIn: text("moveIn"), budget: text("budget") === "" ? "" : Number(text("budget")),
+      housing: text("housing"), location: text("location"), notes: text("notes"),
+      status: text("status"), basis: text("basis")
+    };
+    LIFESTYLE_FIELDS.forEach(f => { data[f.id] = text(f.id); });
+
+    if (!data.handle) { note.textContent = "Add a name or handle."; return; }
+    if (!data.foundOn) { note.textContent = "Add the date you found them."; return; }
+    if (data.link && !isWebLink(data.link)) { note.textContent = "The link must start with http:// or https://."; return; }
+    if (data.budget !== "" && !(data.budget >= 0)) { note.textContent = "Budget must be a positive number."; return; }
+    if (!data.basis) { note.textContent = "Choose where this info came from. If it wasn't posted publicly or given to us, don't save it."; return; }
+
+    const isNew = editingOutsideId === "new";
+    const id = isNew ? "out-" + Date.now() : editingOutsideId;
+    const duplicate = findDuplicate({ ...data, id });
+    if (duplicate) {
+      const where = duplicate.linkedUserId ? " (already linked to a Roomiz account)" : "";
+      if (!confirm("This looks like " + duplicate.handle + " from " + labelFor(OUTSIDE_SOURCES, duplicate.source) + where + ". Save anyway as a separate record?")) return;
+    }
+
+    if (isNew) state.outside.push({ id, ...data, linkedUserId: null, linkedAt: null });
+    else Object.assign(byId(state.outside, id), data);
+    editingOutsideId = null;
+    save();
+    renderOutside();
+    toast((isNew ? "Added " : "Saved ") + data.handle + " to Found elsewhere.");
+  }
+
+  /* ---------- Conversion: link an outside record to a Roomiz account ---------- */
+
+  function openLinkDialog(id) {
+    const record = byId(state.outside, id);
+    if (!record) return;
+    linkingId = id;
+    const users = roomizUsers();
+    const suggested = users.filter(u => looksLike(record, u));
+    const others = users.filter(u => !suggested.includes(u));
+    const option = (u, tag) => {
+      const already = linkedOutside().filter(r => r.linkedUserId === u.id).length;
+      return '<option value="' + safe(u.id) + '">' + safe(u.name) + (tag ? " · " + tag : "") + (already ? " · already has " + plural(already, "linked record") : "") + '</option>';
+    };
+    $("#link-user").innerHTML =
+      (suggested.length ? '<optgroup label="Possible matches">' + suggested.map(u => option(u, "name matches handle")).join("") + '</optgroup>' : "") +
+      '<optgroup label="All Roomiz accounts (demo)">' + others.map(u => option(u)).join("") + '</optgroup>';
+    $("#link-description").textContent = "Pick the Roomiz account " + record.handle + " (" + labelFor(OUTSIDE_SOURCES, record.source) + ") signed up with.";
+    $("#link-dialog").showModal();
+  }
+
+  function linkOutside() {
+    const record = byId(state.outside, linkingId);
+    const user = byId(roomizUsers(), $("#link-user").value);
+    if (!record || !user) return;
+    // Merge: the Roomiz profile becomes the main record. This one stays only as
+    // a note of where we found them, and leaves the outside list so the person
+    // never shows twice. Exact duplicates (same link or handle) are merged too.
+    const group = [record, ...activeOutside().filter(r => r !== record && (
+      (record.link && r.link && r.link.toLowerCase() === record.link.toLowerCase()) || normalizeHandle(r.handle) === normalizeHandle(record.handle)))];
+    group.forEach(r => { r.linkedUserId = user.id; r.linkedAt = todayIso(); r.status = "joined"; });
+    save();
+    linkingId = null;
+    $("#link-dialog").close();
+    renderOutside();
+    toast(record.handle + " linked to " + user.name + "'s Roomiz account" + (group.length > 1 ? " (with " + plural(group.length - 1, "duplicate record") + ")" : "") + ".");
+  }
+
+  function unlinkOutside(id) {
+    const record = byId(state.outside, id);
+    if (!record) return;
+    record.linkedUserId = null;
+    record.linkedAt = null;
+    record.status = "responded";
+    save();
+    renderOutside();
+    toast(record.handle + " unlinked and back in Found elsewhere.");
+  }
+
+  $("#link-confirm").addEventListener("click", linkOutside);
+  $("#link-cancel").addEventListener("click", () => $("#link-dialog").close());
+  $("#link-close").addEventListener("click", () => $("#link-dialog").close());
+  $("#link-dialog").addEventListener("close", () => { linkingId = null; });
+
+  /* ---------- Demo admin: counts and the internal-tab switch ---------- */
+
+  function renderAdminOutside() {
+    $("#outside-count").textContent = activeOutside().length;
+    $("#outside-linked-count").textContent = linkedOutside().length;
+    $("#toggle-internal").checked = Boolean(state.showInternal);
+  }
+
+  $("#toggle-internal").addEventListener("change", e => {
+    state.showInternal = e.target.checked;
+    save();
+    applyInternalVisibility();
+    toast(state.showInternal ? "Found elsewhere tab is now visible in this browser." : "Found elsewhere tab hidden.");
+  });
+  applyInternalVisibility();
 
   if(state.profile)renderMatches();
 })();

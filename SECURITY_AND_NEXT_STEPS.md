@@ -12,6 +12,16 @@
 - Demo admin is **not authenticated** and has no real access control.
 - Example leads and requests are stored in the current visitor's browser only.
 
+- The **Found elsewhere** tab is hidden by a browser setting, not protected. Anyone who opens Demo admin can switch it on. Don't put real outside candidates into the public demo.
+
+## Outside candidates ("Found elsewhere"): rules for the real version
+
+- **Staff-only:** serve this data only to authenticated staff, from the backend, never to the student-facing app or a public page.
+- **Only public or given:** store only what the person posted publicly or told us directly, and record which (the form already requires it). Many admitted-student Facebook groups are private: posts there are not public, so check the group's rules before saving anything from them.
+- **Minimal:** no phone numbers, emails, photos or screenshots, and no sensitive details (health, religion, ethnicity, sexuality) even if posted. Contact people through the platform where we found them.
+- **Retention and removal:** delete records on request, and on a schedule for people marked *Not interested* or not contacted after a set period. Check each platform's terms on contacting users and on automated collection; collect by hand, not by scraping.
+- **Linking:** when someone joins, their own consented Roomiz profile replaces what we noted about them. Consider dropping the outside record's lifestyle notes once linked, and keep only source, date and link.
+
 ## Path to actual MVP
 
 1. **Privacy and safety first:** Draft privacy notice, data-minimization plan, retention/deletion policy, reporting/moderation procedures, consent policy and age policy. Avoid handling physical IDs directly; seek a reputable verification provider if truly needed.

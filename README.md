@@ -12,7 +12,8 @@ A polished **static, interactive roommate concierge prototype** designed for a U
 4. Click **Find my demo matches** and select **Request intro** on a sample profile.
 5. Click **3. Move-in plan**. Your most recent intro request becomes the *confirmed roommate (demo)*. Pick a home area, hall, date, arrival window and load size, watch the live crew-time estimate, then click **Book move (demo)**. Split the shared checklist (duplicates are flagged), review the generated move-day timeline, and click **Advance status (demo)** to step through the parent updates up to the week 4 check-in.
 6. Click **4. Demo admin** to see the local request (you can change its mock status) and the **Move-in bookings** section: assign a partner crew and check the per-date partner-crew capacity bars. **Simulate peak move-in week** adds clearly fictional bookings so the bars turn amber and red.
-7. Visit **Packages** and click **Preview package interest**. Confirm in the popup to record a mock customer-interest action in Admin. **See how move-in works** on the Move-In card jumps straight to the Move-in plan tab.
+7. Still in **4. Demo admin**, tick **Show the internal Found elsewhere tab**. A **Found elsewhere (Internal)** tab appears next to **2. Your matches**: see the next section.
+8. Visit **Packages** and click **Preview package interest**. Confirm in the popup to record a mock customer-interest action in Admin. **See how move-in works** on the Move-In card jumps straight to the Move-in plan tab.
 
 The prototype deliberately uses **localStorage**, so records stay in that browser and can be cleared with **Reset demo data** (which also clears move-in bookings and the checklist). Other teammates, browser sessions, or devices will **not** see the same requests.
 
@@ -55,6 +56,18 @@ roomiz-github-starter/
 - **Compatibility weighting, search filters, actions:** Edit `app.js`.
 - **Move-in service area:** `const MOVE_RADIUS_MILES = 75;` at the top of the *Move-in concierge* section of `app.js`. Home areas farther than this show an "Outside our partner movers' area" notice, are saved as out-of-area referrals, and don't use a partner crew slot. Moves inside the radius would be performed by a licensed partner mover (California requires a permit to move household goods for pay). The same section holds the other move-in assumptions: partner crew count and moves per crew per day (4 × 3 = 12 slots per date), the crew-time formula (1.5 h base + 0.05 h per box + 0.25 h per large item + drive at 40 mph each way), and the sample home areas, halls, dates, checklist items and fictional partners.
 - **Price:** Current pricing is **$59.99** (Roommate Match) and **$349.99** (Match + Move-In). Update the visible pricing in `index.html` and labels in package buttons if the business model changes.
+
+### Found elsewhere (outside candidates, internal)
+
+Possible roommates the team finds outside Roomiz: admitted-student groups, Reddit, Facebook and the existing candidate pool. The tab is hidden until it's switched on in Demo admin.
+
+- **Kept apart:** own tab, own records (`state.outside`), dashed violet cards with a *Found elsewhere · not a Roomiz user* badge. Regular match cards carry a blue *Roomiz profile* badge.
+- **Same matching:** cards are scored with the same `compatibility()` function and housing/budget `fitIssues()` filter as **2. Your matches**. Unknown lifestyle answers are skipped, not guessed: 5 of 5 known gives a normal score, 2–4 gives a `~` *limited* score, fewer than 2 gives *Not enough info* (`MIN_SCORE_FACTORS`).
+- **Fields:** name or handle, source, link to the original post or profile, school, move-in date, budget, housing and location preference, lifestyle answers and notes, date found, contact status, and where the info came from (posted publicly / shared with us directly, required).
+- **Adding a source:** add a line to `OUTSIDE_SOURCES` in the *Found elsewhere* section of `app.js`. Optionally add a colour for it in `styles.css` (`.source-tag[data-source="…"]`).
+- **Joining Roomiz:** **Link to Roomiz account** (or choosing *Joined Roomiz*) opens a picker that suggests accounts whose name matches the handle. Linking marks the record *Joined Roomiz* and moves it out of the list into a *linked* group, so the person never shows twice. Records with the same link or handle are merged with it. **Unlink** undoes a mistake.
+- **Duplicates:** saving a record with the same link, or the same handle from the same source, as an existing one asks for confirmation first.
+- **Sample data:** `ROOMIZ_OUTSIDE_SAMPLES` in `data.js` is fictional, with example.com links. **Reset demo data** restores it.
 
 ### Matching explanation
 

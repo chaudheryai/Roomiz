@@ -147,3 +147,70 @@
 
 /* Cards and inner columns stack on phones */
 @media(max-width:700px){.move-layout,.move-layout .form-grid,.parent-layout,.checklist{grid-template-columns:1fr}.movein-card{padding:16px}.move-entry{flex-direction:column;align-items:stretch}.crew-field select{width:100%}#panel-movein .form-action-row .btn{width:100%}.move-buttons{width:100%}.move-buttons .btn{flex:1}}
+
+/* ==========================================================================
+   Found elsewhere: outside candidates (internal tab)
+   Reuses the candidate card, field and pill patterns, with a dashed violet
+   border and badge so outside candidates never look like Roomiz profiles.
+   ========================================================================== */
+.tab-tag{display:inline-block;margin-left:4px;font-size:.6rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;background:#ece5ff;color:#5a3fb0;border-radius:20px;padding:3px 7px;vertical-align:middle}
+.demo-tab-internal.active{color:#5a3fb0;border-color:#7a5bd6}
+.internal-badge{background:#ece5ff;color:#5a3fb0}
+#panel-outside :focus-visible,.internal-toggle :focus-visible,#link-dialog :focus-visible{outline:3px solid #7a5bd6;outline-offset:2px}
+.roomiz-badge{display:inline-block;font-size:.62rem;font-weight:900;letter-spacing:.04em;background:#e7f2ff;color:#1964bd;border-radius:20px;padding:3px 7px;margin-right:4px}
+.outside-badge{display:inline-block;font-size:.62rem;font-weight:900;letter-spacing:.04em;background:#ece5ff;color:#5a3fb0;border-radius:20px;padding:3px 7px}
+.outside-notice{display:flex;gap:10px;align-items:flex-start;background:#f6f2ff;border:1px solid #ddd0fb;color:#3f2d7d;border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.outside-notice p{margin:0;font-size:.8rem;line-height:1.55}
+.outside-notice .icon{flex-shrink:0;margin-top:1px}
+.outside-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:10px}
+.outside-toolbar .field{min-width:180px}
+.outside-toolbar .field select{padding:10px 12px}
+.outside-fit{display:inline-flex;align-items:center;gap:6px}
+.outside-fit input:disabled+span{opacity:.55}
+.outside-toolbar #outside-add{margin-left:auto}
+.outside-scoring{font-size:.8rem;color:var(--muted);margin:4px 0 16px}
+.outside-scoring .icon{width:16px;height:16px;color:#7a5bd6}
+.outside-count{font-size:.8rem;font-weight:800;color:#2b435f;margin:0 0 10px}
+.outside-card{border:1.5px dashed #b9a6ee;background:#fdfcff}
+.outside-avatar{background:#ece5ff;color:#5a3fb0;border:1.5px dashed #b9a6ee}
+.match-pill.limited{background:#fff3dc;color:#7a4f00;white-space:nowrap}
+.match-pill.limited span{font-weight:700;font-size:.68rem}
+.score-pill{background:#eef1f6;color:#4a6079;border-radius:30px;padding:7px 10px;font-weight:800;font-size:.72rem;white-space:nowrap}
+.outside-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;font-size:.74rem;color:var(--muted)}
+.source-tag{font-size:.68rem;font-weight:900;border-radius:20px;padding:4px 9px;background:#eef5fb;color:#2b435f}
+.source-tag[data-source="admitted-group"]{background:#e0faf1;color:#137b65}
+.source-tag[data-source="reddit"]{background:#ffe9e0;color:#a2400f}
+.source-tag[data-source="facebook"]{background:#e4efff;color:#1d4fa8}
+.source-tag[data-source="candidate-pool"]{background:#fff3dc;color:#7a4f00}
+.outside-link{color:#1257c1;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.outside-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:14px 0}
+.outside-details dt{font-size:.66rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#8a99ab}
+.outside-details dd{margin:2px 0 0;font-size:.8rem;color:#14243a}
+.unknown{color:#8a99ab;font-style:italic}
+.candidate-facts span.unknown{background:#f4f6f9}
+.outside-card .candidate-facts{margin-bottom:12px}
+.candidate-card.outside-card>p{margin:8px 0}
+.outside-notes{color:#3f5368!important}
+.score-note,.fit-note{font-size:.74rem!important;border-radius:9px;padding:7px 9px;line-height:1.45}
+.score-note{background:#fff8ea;color:#7a4f00!important}
+.fit-note{background:#fdeef0;color:#9b2f41!important}
+.basis-note{display:flex;align-items:center;gap:5px;font-size:.7rem!important;color:#5a3fb0!important}
+.basis-note .icon{width:14px;height:14px}
+.outside-actions{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.status-field{font-size:.7rem;font-weight:800;color:#2b435f}
+.status-field select{display:block;margin-top:4px;padding:8px 10px;border:1px solid #cfdded;border-radius:9px;background:white;color:#163653;font-weight:700}
+.candidate-card.outside-card .btn{width:auto;font-size:.76rem;padding:8px 11px}
+.outside-form-card{margin-bottom:18px;border-color:#ddd0fb}
+.outside-form-card .movein-step{background:#ece5ff;color:#5a3fb0}
+.outside-form .field input,.outside-form .field textarea{display:block;width:100%;margin-top:8px;padding:13px 12px;border:1px solid #cfdded;border-radius:11px;background:white;color:#163653;font:inherit;font-weight:500}
+.outside-form .field textarea{resize:vertical}
+.outside-form .field.wide{display:block;grid-column:1/-1;margin-top:17px}
+.outside-form .form-grid .field.wide{margin-top:0}
+.outside-fieldset{border:1px solid var(--line);border-radius:12px;margin:17px 0 0;padding:12px 14px 16px}
+.outside-fieldset legend{font-size:.85rem;font-weight:800;padding:0 4px}
+.outside-form .field.wide+.form-grid{margin-top:17px}
+.internal-toggle{display:flex;align-items:center;gap:9px;margin:0 0 16px;padding:12px 14px;border:1px dashed #b9a6ee;border-radius:12px;background:#fbf9ff;font-size:.84rem;color:#3f2d7d;cursor:pointer}
+.internal-toggle input{width:18px;height:18px;accent-color:#7a5bd6}
+#link-dialog .field select{margin-bottom:14px}
+@media(max-width:700px){.outside-toolbar .field{flex:1 1 100%}.outside-toolbar #outside-add{margin-left:0;width:100%}.outside-details{grid-template-columns:1fr}}
+.outside-actions .text-button{font-size:.8rem}
