@@ -29,7 +29,7 @@ These are **proposed tasks** for organizing a student project.
 - Changing request status works after page refresh.
 - Package interest logs to Demo admin without asking for payment information.
 - Reset Demo Data clears local profile and requests.
-- Found elsewhere tab is hidden until switched on in Demo admin; outside cards look different from Roomiz profiles.
+- Found elsewhere tab shows next to Your matches (can be hidden in Demo admin); outside cards look different from Roomiz profiles.
 - Outside candidates with missing lifestyle answers show a limited (~) or "Not enough info" score.
 - Linking an outside candidate to a Roomiz account moves it to the linked group; Unlink brings it back.
 

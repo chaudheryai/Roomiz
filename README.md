@@ -12,7 +12,7 @@ A polished **static, interactive roommate concierge prototype** designed for a U
 4. Click **Find my demo matches** and select **Request intro** on a sample profile.
 5. Click **3. Move-in plan**. Your most recent intro request becomes the *confirmed roommate (demo)*. Pick a home area, hall, date, arrival window and load size, watch the live crew-time estimate, then click **Book move (demo)**. Split the shared checklist (duplicates are flagged), review the generated move-day timeline, and click **Advance status (demo)** to step through the parent updates up to the week 4 check-in.
 6. Click **4. Demo admin** to see the local request (you can change its mock status) and the **Move-in bookings** section: assign a partner crew and check the per-date partner-crew capacity bars. **Simulate peak move-in week** adds clearly fictional bookings so the bars turn amber and red.
-7. Still in **4. Demo admin**, tick **Show the internal Found elsewhere tab**. A **Found elsewhere (Internal)** tab appears next to **2. Your matches**: see the next section.
+7. Open the **Found elsewhere (Internal)** tab next to **2. Your matches** to see outside candidates (see the next section). It can be hidden from **4. Demo admin**.
 8. Visit **Packages** and click **Preview package interest**. Confirm in the popup to record a mock customer-interest action in Admin. **See how move-in works** on the Move-In card jumps straight to the Move-in plan tab.
 
 The prototype deliberately uses **localStorage**, so records stay in that browser and can be cleared with **Reset demo data** (which also clears move-in bookings and the checklist). Other teammates, browser sessions, or devices will **not** see the same requests.
@@ -59,7 +59,7 @@ roomiz-github-starter/
 
 ### Found elsewhere (outside candidates, internal)
 
-Possible roommates the team finds outside Roomiz: admitted-student groups, Reddit, Facebook and the existing candidate pool. The tab is hidden until it's switched on in Demo admin.
+Possible roommates the team finds outside Roomiz: admitted-student groups, Reddit, Facebook and the existing candidate pool. The tab shows by default and can be hidden from Demo admin.
 
 - **Kept apart:** own tab, own records (`state.outside`), dashed violet cards with a *Found elsewhere · not a Roomiz user* badge. Regular match cards carry a blue *Roomiz profile* badge.
 - **Same matching:** cards are scored with the same `compatibility()` function and housing/budget `fitIssues()` filter as **2. Your matches**. Unknown lifestyle answers are skipped, not guessed: 5 of 5 known gives a normal score, 2–4 gives a `~` *limited* score, fewer than 2 gives *Not enough info* (`MIN_SCORE_FACTORS`).
@@ -68,6 +68,13 @@ Possible roommates the team finds outside Roomiz: admitted-student groups, Reddi
 - **Joining Roomiz:** **Link to Roomiz account** (or choosing *Joined Roomiz*) opens a picker that suggests accounts whose name matches the handle. Linking marks the record *Joined Roomiz* and moves it out of the list into a *linked* group, so the person never shows twice. Records with the same link or handle are merged with it. **Unlink** undoes a mistake.
 - **Duplicates:** saving a record with the same link, or the same handle from the same source, as an existing one asks for confirmation first.
 - **Sample data:** `ROOMIZ_OUTSIDE_SAMPLES` in `data.js` is fictional, with example.com links. **Reset demo data** restores it.
+
+### Connection flow (I'm interested → match on join)
+
+- **Students** see an *Also found outside Roomiz* section under **2. Your matches**: the same scoring and filters, but no handle, link or contact details (only a first name, or just the source). **I'm interested** notifies the team; tapping again withdraws.
+- **Team** sees, on each card in **Found elsewhere**, how many students want to connect and who. **Tell them N want to connect (demo)** logs an outreach message to the candidate and marks them *Reached out*.
+- **On join:** linking the candidate to a Roomiz account matches them automatically with every waiting student. Each student gets an update and a *New matches* box with **Request intro**; the new member gets a welcome listing their matches; the team gets a summary. **Unlink** takes the automatic matches back and tells the students.
+- **Notifications** to everyone are listed in **4. Demo admin → Notifications**. Nothing is actually sent. Fictional interest from other sample students is in `ROOMIZ_OUTSIDE_INTEREST_SAMPLES` in `data.js`.
 
 ### Matching explanation
 

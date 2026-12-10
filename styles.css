@@ -214,3 +214,41 @@
 #link-dialog .field select{margin-bottom:14px}
 @media(max-width:700px){.outside-toolbar .field{flex:1 1 100%}.outside-toolbar #outside-add{margin-left:0;width:100%}.outside-details{grid-template-columns:1fr}}
 .outside-actions .text-button{font-size:.8rem}
+
+/* Connection flow: "I'm interested", automatic matches and notifications */
+.outside-student{margin-top:30px;padding-top:22px;border-top:1px dashed #b9a6ee}
+.outside-student-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.outside-student-head>div{flex:1;min-width:240px}
+.outside-student-head h4,.connections-box h4{font-family:'Plus Jakarta Sans',sans-serif;font-size:1.1rem;margin:0 0 4px;color:var(--navy)}
+.outside-student-head p{font-size:.82rem;color:var(--muted);margin:0}
+.interest-btn.is-interested{background:#7a5bd6;border-color:#7a5bd6}
+.interest-note{font-size:.72rem!important;color:#5a3fb0!important;margin:8px 0 0!important;text-align:center}
+.candidate-card.outside-card .interest-btn{width:100%;font-size:.82rem;padding:12px 14px;margin-top:4px}
+.interest-box{margin-top:10px;border:1px solid #ddd0fb;background:#f6f2ff;border-radius:11px;padding:10px 12px}
+.interest-box strong{display:flex;align-items:center;gap:6px;font-size:.8rem;color:#3f2d7d}
+.interest-box .icon{width:16px;height:16px}
+.interest-box p{margin:4px 0 8px!important;font-size:.74rem!important;color:#5a3fb0!important}
+.interest-box.empty{background:#fafafa;border-color:var(--line)}
+.interest-box.empty strong{color:#8a99ab;font-weight:700}
+.candidate-card.outside-card .interest-box .btn{width:100%}
+.interest-box .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.told-note{font-style:italic}
+.updates-box{border:1px solid #b9e8d9;background:#effbf6;border-radius:14px;padding:12px 16px;margin-bottom:16px}
+.updates-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.updates-head strong{display:flex;align-items:center;gap:6px;color:#137b65;font-size:.86rem}
+.updates-box ul{margin:8px 0 0;padding-left:18px;font-size:.82rem;line-height:1.5}
+.updates-box li+li{margin-top:6px}
+.connections-box{border:1px solid var(--line);border-radius:14px;padding:14px 16px 4px;margin-bottom:16px;background:#f4f9ff}
+.connections-box .admin-entry:last-child{border-bottom:0}
+.matched-note{display:flex;align-items:center;gap:5px;margin:10px 0 -6px!important;font-size:.74rem!important;font-weight:800;color:#137b65!important}
+.matched-note .icon{width:15px;height:15px}
+.note-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:380px;overflow-y:auto}
+.note-list li{border:1px solid var(--line);border-radius:11px;padding:9px 12px}
+.note-list li.unread{border-color:#b9a6ee;background:#fbf9ff}
+.note-list p{margin:4px 0 2px;font-size:.8rem;line-height:1.45}
+.note-to{font-size:.66rem;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#4a6079}
+.note-to[data-to="team"]{color:#5a3fb0}
+.note-to[data-to="student"],.note-to[data-to="member"]{color:#137b65}
+.note-to[data-to="candidate"]{color:#a2400f}
+#notes-read:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.admin-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}

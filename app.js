@@ -7,6 +7,14 @@
   // Outside candidates start from the fictional samples in data.js.
   const outsideSamples = () => JSON.parse(JSON.stringify(window.ROOMIZ_OUTSIDE_SAMPLES || []));
   if (!Array.isArray(state.outside)) state.outside = outsideSamples();
+  // The Found elsewhere tab shows by default; it can be hidden from Demo admin.
+  if (typeof state.showInternal !== "boolean") state.showInternal = true;
+  // Connection flow: students' "I'm interested" clicks, the matches made when an
+  // outside candidate joins, and the notifications both create (all demo only).
+  const interestSamples = () => JSON.parse(JSON.stringify(window.ROOMIZ_OUTSIDE_INTEREST_SAMPLES || []));
+  if (!Array.isArray(state.outsideInterest)) state.outsideInterest = interestSamples();
+  state.connections ||= [];
+  state.notifications ||= [];
   let pendingPackage = "";
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
   const toast = (message) => { const el = $("#toast"); el.textContent=message; el.classList.add("visible"); clearTimeout(window.roomizToastTimer); window.roomizToastTimer=setTimeout(()=>el.classList.remove("visible"),3500); };
@@ -17,6 +25,7 @@
     tabs.forEach(b => {const active = b.dataset.view===view; b.classList.toggle("active", active);b.setAttribute("aria-selected",String(active));});
     $$(".demo-panel").forEach(p=>p.classList.toggle("hidden",p.id!=="panel-"+view));
     if(view==="admin") renderAdmin();
+    if(view==="matches") renderMatches();
     if(view==="movein") renderMoveIn();
     if(view==="outside") renderOutside();
   }
@@ -78,7 +87,10 @@
       return;
     }
     const results=(window.ROOMIZ_CANDIDATES||[]).filter(c=>!fitIssues(c,p).length).map(c=>({...c,score:compatibility(c,p).score})).sort((a,b)=>b.score-a.score).slice(0,5);
-    $("#matches-area").innerHTML=results.length ? '<div class="matches-grid">'+results.map(c=>'<article class="candidate-card"><div class="candidate-heading"><span class="avatar">'+safe(c.name[0])+'</span><div><strong>'+safe(c.name)+'</strong><p><span class="roomiz-badge">Roomiz profile</span> Fictional UCR demo candidate</p></div><span class="match-pill">'+c.score+'%*</span></div><p>'+safe(c.bio)+'</p><div class="candidate-facts"><span>Sleep: '+safe(c.sleep)+'</span><span>Cleanliness: '+c.clean+'/5</span><span>Noise: '+c.noise+'/5</span></div><button class="btn btn-outline request-intro" data-id="'+safe(c.id)+'">Request intro '+icon("arrow")+'</button></article>').join("")+'</div><p class="fine-print">*Scores are illustrative comparisons, not scientific probabilities. No real introductions occur.</p>' : '<p>No sample candidates meet these criteria. Adjust your preferences to try again.</p>';
+    const matchedIds=myConnections().map(c=>c.userId);
+    $("#matches-area").innerHTML=studentUpdatesHtml()+connectionsHtml()+(results.length ? '<div class="matches-grid">'+results.map(c=>'<article class="candidate-card"><div class="candidate-heading"><span class="avatar">'+safe(c.name[0])+'</span><div><strong>'+safe(c.name)+'</strong><p><span class="roomiz-badge">Roomiz profile</span> Fictional UCR demo candidate</p></div><span class="match-pill">'+c.score+'%*</span></div>'+(matchedIds.includes(c.id)?'<p class="matched-note">'+icon("check")+' Matched: you were interested before they joined</p>':'')+'<p>'+safe(c.bio)+'</p><div class="candidate-facts"><span>Sleep: '+safe(c.sleep)+'</span><span>Cleanliness: '+c.clean+'/5</span><span>Noise: '+c.noise+'/5</span></div><button class="btn btn-outline request-intro" data-id="'+safe(c.id)+'">Request intro '+icon("arrow")+'</button></article>').join("")+'</div><p class="fine-print">*Scores are illustrative comparisons, not scientific probabilities. No real introductions occur.</p>' : '<p>No sample candidates meet these criteria. Adjust your preferences to try again.</p>')+outsideForStudentHtml();
+    $$(".interest-btn").forEach(btn=>btn.addEventListener("click",()=>toggleInterest(btn.dataset.id)));
+    $("#updates-read")?.addEventListener("click",()=>{myNotifications().forEach(n=>{n.read=true;});save();renderMatches();});
     $$(".request-intro").forEach(btn=>btn.addEventListener("click",()=>{
       const c=(window.ROOMIZ_CANDIDATES||[]).find(x=>x.id===btn.dataset.id);
       if(!c)return;
@@ -96,6 +108,7 @@
     $$(".status-button").forEach(btn=>btn.addEventListener("click",()=>{state.requests[Number(btn.dataset.index)].status="Reviewed (demo)";save();renderAdmin();}));
     renderAdminMoves();
     renderAdminOutside();
+    renderAdminNotifications();
   }
   $$(".package-interest").forEach(btn=>btn.addEventListener("click",()=>{
     pendingPackage=btn.dataset.package;$("#dialog-description").textContent="Preview an interest request for "+pendingPackage+". No purchase or payment will take place.";
@@ -106,7 +119,7 @@
   $("#dialog-confirm").addEventListener("click",()=>{
     state.interests.push({name:pendingPackage,when:new Date().toLocaleString()});save();$("#package-dialog").close();toast("Mock package interest saved. View it in Demo Admin.");
   });
-  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests, package interest, move-in bookings, checklist and outside candidates on this browser?")){state={requests:[],interests:[],moves:[],checklist:{},outside:outsideSamples(),showInternal:state.showInternal};editingMove=false;editingOutsideId=null;save();renderAdmin();renderMatches();renderMoveIn();renderOutside();toast("Demo data cleared.");}});
+  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests, package interest, move-in bookings, checklist and outside candidates on this browser?")){state={requests:[],interests:[],moves:[],checklist:{},outside:outsideSamples(),outsideInterest:interestSamples(),connections:[],notifications:[],showInternal:state.showInternal};editingMove=false;editingOutsideId=null;save();renderAdmin();renderMatches();renderMoveIn();renderOutside();toast("Demo data cleared.");}});
 
   /* =====================================================================
      Move-in concierge (demo)
@@ -203,7 +216,7 @@
 
   const byId = (list, id) => list.find(item => item.id === id);
   const labelFor = (list, id) => (byId(list, id) || { label: id }).label;
-  const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  const plural = (n, word) => n + " " + word + (n === 1 ? "" : /(ch|sh|x)$/.test(word) ? "es" : "s");
   const round2 = (n) => Math.round(n * 100) / 100;
 
   // 2.75 -> "2 h 45 min"
@@ -1028,6 +1041,7 @@
       (score.note ? '<p class="score-note">' + safe(score.note) + '</p>' : "") +
       (issues.length ? '<p class="fit-note">' + safe(issues.join(". ")) + '.</p>' : "") +
       '<p class="basis-note">' + icon("shield") + ' ' + safe(labelFor(INFO_BASIS, record.basis)) + '</p>' +
+      interestBoxHtml(record) +
       '<div class="outside-actions">' +
         '<label class="status-field">Contact status<select class="contact-status" data-id="' + safe(record.id) + '">' + selectOptions(CONTACT_STATUSES, record.status) + '</select></label>' +
         '<span class="move-buttons">' +
@@ -1082,6 +1096,7 @@
     }));
     $$(".outside-delete").forEach(btn => btn.addEventListener("click", () => deleteOutside(btn.dataset.id)));
     $$(".outside-unlink").forEach(btn => btn.addEventListener("click", () => unlinkOutside(btn.dataset.id)));
+    $$(".tell-candidate").forEach(btn => btn.addEventListener("click", () => tellCandidate(btn.dataset.id)));
   }
 
   function changeContactStatus(select) {
@@ -1099,6 +1114,8 @@
     const record = byId(state.outside, id);
     if (!record || !confirm("Delete the record for " + record.handle + "? This removes everything we saved about them.")) return;
     state.outside = state.outside.filter(r => r.id !== id);
+    // Waiting interest has nobody left to match with; matches already made stay.
+    state.outsideInterest = state.outsideInterest.filter(i => i.candidateId !== id || i.status === "matched");
     if (editingOutsideId === id) editingOutsideId = null;
     save();
     renderOutside();
@@ -1216,28 +1233,238 @@
     const group = [record, ...activeOutside().filter(r => r !== record && (
       (record.link && r.link && r.link.toLowerCase() === record.link.toLowerCase()) || normalizeHandle(r.handle) === normalizeHandle(record.handle)))];
     group.forEach(r => { r.linkedUserId = user.id; r.linkedAt = todayIso(); r.status = "joined"; });
+    const created = createMatchesOnJoin(group, user);
     save();
     linkingId = null;
     $("#link-dialog").close();
     renderOutside();
-    toast(record.handle + " linked to " + user.name + "'s Roomiz account" + (group.length > 1 ? " (with " + plural(group.length - 1, "duplicate record") + ")" : "") + ".");
+    toast(record.handle + " linked to " + user.name + "'s Roomiz account" + (group.length > 1 ? " (with " + plural(group.length - 1, "duplicate record") + ")" : "") +
+      (created.length ? ". " + plural(created.length, "match") + " created and both sides notified (demo)." : "."));
   }
 
   function unlinkOutside(id) {
     const record = byId(state.outside, id);
     if (!record) return;
+    const removed = undoMatchesOnUnlink(record);
     record.linkedUserId = null;
     record.linkedAt = null;
     record.status = "responded";
     save();
     renderOutside();
-    toast(record.handle + " unlinked and back in Found elsewhere.");
+    toast(record.handle + " unlinked and back in Found elsewhere" + (removed ? "; " + plural(removed, "automatic match") + " undone." : "."));
   }
 
   $("#link-confirm").addEventListener("click", linkOutside);
   $("#link-cancel").addEventListener("click", () => $("#link-dialog").close());
   $("#link-close").addEventListener("click", () => $("#link-dialog").close());
   $("#link-dialog").addEventListener("close", () => { linkingId = null; });
+
+  /* ---------- Connection flow: "I'm interested" → notify team → match on join ----------
+     Students see outside candidates in "2. Your matches" without any handle,
+     link or contact details, and can say they're interested. That notifies
+     the team, and the count lets the team tell the candidate how many
+     students want to connect. When the candidate joins and is linked, every
+     waiting student is matched with them automatically and both sides are
+     notified. Nothing is really sent: notifications are listed in Demo admin. */
+
+  const DEMO_STUDENT_NAME = "You (demo student)";
+
+  function ensureStudentId() {
+    if (!state.studentId) state.studentId = "student-" + Date.now();
+    return state.studentId;
+  }
+
+  function notify(note) {
+    state.notifications.push({ id: "note-" + Date.now() + "-" + state.notifications.length, when: new Date().toLocaleString(), read: false, ...note });
+  }
+
+  const waitingInterest = (candidateId) => state.outsideInterest.filter(i => i.candidateId === candidateId && i.status === "waiting");
+  const myInterest = (candidateId) => state.studentId && state.outsideInterest.find(i => i.candidateId === candidateId && i.studentId === state.studentId);
+  const myConnections = () => state.studentId ? state.connections.filter(c => c.studentId === state.studentId) : [];
+  const myNotifications = () => state.studentId ? state.notifications.filter(n => n.to === "student" && n.studentId === state.studentId) : [];
+
+  // What students may see: a first name if the record has one, otherwise just the source.
+  // Never the handle (on Reddit that's a way to message them) or the link.
+  function publicName(record) {
+    const handle = String(record.handle).replace(/\(sample\)/i, "").trim();
+    return /\s/.test(handle) && !/^u\//.test(handle) ? handle.split(/\s+/)[0] : labelFor(OUTSIDE_SOURCES, record.source) + " member";
+  }
+
+  /* Student side, rendered inside renderMatches() */
+
+  function studentUpdatesHtml() {
+    const unread = myNotifications().filter(n => !n.read).reverse();
+    if (!unread.length) return "";
+    return '<section class="updates-box" aria-label="Updates for you"><div class="updates-head"><strong>' + icon("star") + ' Updates for you</strong>' +
+      '<button type="button" class="text-button" id="updates-read">Mark as read</button></div>' +
+      '<ul>' + unread.map(n => '<li>' + safe(n.text) + '<span class="msg-time">' + safe(n.when) + '</span></li>').join("") + '</ul></section>';
+  }
+
+  function connectionsHtml() {
+    const mine = myConnections();
+    if (!mine.length) return "";
+    return '<section class="connections-box" aria-labelledby="connections-heading"><h4 id="connections-heading">New matches from people you were interested in</h4>' +
+      mine.map(c => '<div class="admin-entry"><div><strong>' + safe(c.userName) + '</strong><p>Joined Roomiz after you showed interest · matched ' + safe(c.when) + '</p></div>' +
+        '<button class="btn btn-outline btn-small request-intro" data-id="' + safe(c.userId) + '">Request intro ' + icon("arrow") + '</button></div>').join("") +
+      '</section>';
+  }
+
+  function outsideForStudentHtml() {
+    const p = state.profile;
+    const list = activeOutside()
+      .filter(r => r.status !== "not-interested" && !fitIssues(r, p).length)
+      .map(r => ({ r, result: compatibility(r, p) }))
+      .filter(x => x.result.level !== "none")
+      .sort((a, b) => b.result.score - a.result.score);
+    if (!list.length) return "";
+    return '<section class="outside-student" aria-labelledby="outside-student-heading">' +
+      '<div class="outside-student-head"><div><h4 id="outside-student-heading">Also found outside Roomiz</h4>' +
+      '<p>People our team found in admitted-student groups, on Reddit and on Facebook who haven\'t joined Roomiz yet. Tap <strong>I\'m interested</strong> and we\'ll reach out to them. If they join, you\'re matched automatically. We never share their contact details.</p></div>' +
+      '<span class="demo-badge internal-badge">NOT ON ROOMIZ YET</span></div>' +
+      '<div class="matches-grid">' + list.map(x => studentOutsideCardHtml(x.r)).join("") + '</div></section>';
+  }
+
+  function studentOutsideCardHtml(record) {
+    const score = scoreHtml(record);
+    const mine = myInterest(record.id);
+    const facts = LIFESTYLE_FIELDS.filter(f => known(record[f.id]))
+      .map(f => '<span>' + safe(FACT_TITLES[f.id]) + ': ' + safe(labelFor(f.options, String(record[f.id]))) + '</span>').join("");
+    const meta = [
+      known(record.moveIn) ? "Moving in " + formatDay(record.moveIn) : "",
+      known(record.housing) ? labelFor(HOUSING_PREFS, record.housing) : "",
+      known(record.budget) ? "$" + Number(record.budget).toLocaleString() + "/mo" : ""
+    ].filter(Boolean).join(" · ");
+    return '<article class="candidate-card outside-card">' +
+      '<div class="candidate-heading"><span class="avatar outside-avatar" aria-hidden="true">?</span>' +
+        '<div><strong>' + safe(publicName(record)) + '</strong><p><span class="outside-badge">Found elsewhere · not on Roomiz yet</span></p></div>' + score.pill + '</div>' +
+      '<div class="outside-meta"><span class="source-tag" data-source="' + safe(record.source) + '">' + safe(labelFor(OUTSIDE_SOURCES, record.source)) + '</span>' + (meta ? '<span>' + safe(meta) + '</span>' : "") + '</div>' +
+      (record.notes ? '<p class="outside-notes">' + safe(record.notes) + '</p>' : "") +
+      '<div class="candidate-facts">' + facts + '</div>' +
+      (score.note ? '<p class="score-note">' + safe(score.note) + '</p>' : "") +
+      (mine
+        ? '<button type="button" class="btn btn-primary interest-btn is-interested" data-id="' + safe(record.id) + '" aria-pressed="true">' + icon("check") + ' Interested · tap to withdraw</button>' +
+          '<p class="interest-note">The Roomiz team has been told. You\'ll be matched automatically if they join.</p>'
+        : '<button type="button" class="btn btn-outline interest-btn" data-id="' + safe(record.id) + '" aria-pressed="false">I\'m interested ' + icon("arrow") + '</button>') +
+    '</article>';
+  }
+
+  function toggleInterest(candidateId) {
+    const record = byId(state.outside, candidateId);
+    if (!record || record.linkedUserId) return;
+    const studentId = ensureStudentId();
+    const existing = myInterest(candidateId);
+    if (existing) {
+      state.outsideInterest = state.outsideInterest.filter(i => i !== existing);
+      notify({ to: "team", candidateId, text: DEMO_STUDENT_NAME + " withdrew interest in " + record.handle + ". " + plural(waitingInterest(candidateId).length, "student") + " still interested." });
+      toast("Interest withdrawn.");
+    } else {
+      state.outsideInterest.push({ id: "int-" + Date.now(), candidateId, studentId, studentName: DEMO_STUDENT_NAME, when: new Date().toLocaleString(), status: "waiting" });
+      notify({ to: "team", candidateId, text: DEMO_STUDENT_NAME + " is interested in " + record.handle + " (" + labelFor(OUTSIDE_SOURCES, record.source) + "). " + plural(waitingInterest(candidateId).length, "student") + " interested so far." });
+      toast("Interest sent to the Roomiz team (demo). We'll match you if they join.");
+    }
+    save();
+    renderMatches();
+    $('.interest-btn[data-id="' + candidateId + '"]')?.focus();
+  }
+
+  /* Team side: count, who's waiting, and telling the candidate */
+
+  function interestBoxHtml(record) {
+    const waiting = waitingInterest(record.id);
+    if (!waiting.length) return '<div class="interest-box empty"><strong>No student interest yet</strong></div>';
+    return '<div class="interest-box"><strong>' + icon("users") + ' ' + plural(waiting.length, "student") + ' want to connect</strong>' +
+      '<p>' + safe(waiting.map(i => i.studentName).join(", ")) + '</p>' +
+      (record.toldCount ? '<p class="told-note">Told them ' + record.toldCount + ' on ' + safe(formatDay(record.toldOn)) + '</p>' : "") +
+      '<button type="button" class="btn btn-outline btn-small tell-candidate" data-id="' + safe(record.id) + '"' + (record.toldCount === waiting.length ? " disabled" : "") + '>' +
+        'Tell them ' + waiting.length + ' want to connect (demo)</button></div>';
+  }
+
+  function tellCandidate(candidateId) {
+    const record = byId(state.outside, candidateId);
+    const count = waitingInterest(candidateId).length;
+    if (!record || !count) return;
+    notify({ to: "candidate", candidateId, text: "To " + record.handle + " via " + labelFor(OUTSIDE_SOURCES, record.source) + ": " + plural(count, "student") + " on Roomiz would like to connect with you as a possible roommate. Join Roomiz and we'll match you with them." });
+    record.toldCount = count;
+    record.toldOn = todayIso();
+    if (record.status === "not-contacted") record.status = "reached-out";
+    save();
+    renderOutsideList();
+    toast("Message to " + record.handle + " logged in Demo admin (demo, nothing sent).");
+  }
+
+  /* On join: every waiting student is matched with the new Roomiz account */
+
+  function createMatchesOnJoin(records, user) {
+    const ids = records.map(r => r.id);
+    const created = [];
+    state.outsideInterest.filter(i => ids.includes(i.candidateId) && i.status === "waiting").forEach(i => {
+      i.status = "matched";
+      i.userId = user.id;
+      // Interest in two duplicate records of the same person still makes one match.
+      if (state.connections.some(c => c.studentId === i.studentId && c.userId === user.id)) return;
+      const connection = { id: "conn-" + Date.now() + "-" + created.length, studentId: i.studentId, studentName: i.studentName, userId: user.id, userName: user.name, candidateId: i.candidateId, when: new Date().toLocaleString() };
+      state.connections.push(connection);
+      created.push(connection);
+      notify({ to: "student", studentId: i.studentId, studentName: i.studentName, text: user.name + " just joined Roomiz. You were interested, so you're now matched. Request an intro when you're ready." });
+    });
+    if (created.length) {
+      const names = created.map(c => c.studentName).join(", ");
+      notify({ to: "member", userId: user.id, text: "Welcome to Roomiz, " + user.name + "! You're matched with " + plural(created.length, "student") + " who wanted to connect with you: " + names + "." });
+      notify({ to: "team", text: user.name + " joined Roomiz and was matched automatically with " + plural(created.length, "interested student") + ": " + names + "." });
+    }
+    return created;
+  }
+
+  // Unlink is for fixing a wrong link, so the matches it made are taken back.
+  function undoMatchesOnUnlink(record) {
+    const userId = record.linkedUserId;
+    const affected = state.outsideInterest.filter(i => i.candidateId === record.id && i.status === "matched" && i.userId === userId);
+    let removed = 0;
+    affected.forEach(i => {
+      i.status = "waiting";
+      delete i.userId;
+      // Keep the match if the student also showed interest in another record still linked to this account.
+      const stillBacked = state.outsideInterest.some(o => o !== i && o.studentId === i.studentId && o.userId === userId && o.status === "matched" && o.candidateId !== record.id);
+      if (stillBacked) return;
+      const before = state.connections.length;
+      state.connections = state.connections.filter(c => !(c.studentId === i.studentId && c.userId === userId));
+      if (state.connections.length < before) {
+        removed++;
+        const user = byId(roomizUsers(), userId);
+        notify({ to: "student", studentId: i.studentId, studentName: i.studentName, text: "Correction: your match with " + (user ? user.name : "a new member") + " was made by mistake and has been removed. Your interest is still on file." });
+      }
+    });
+    if (removed) notify({ to: "team", text: record.handle + " was unlinked; " + plural(removed, "automatic match") + " undone." });
+    return removed;
+  }
+
+  /* Demo admin: notification log */
+
+  function recipientLabel(n) {
+    if (n.to === "team") return "Roomiz team";
+    if (n.to === "student") return n.studentId === state.studentId ? DEMO_STUDENT_NAME : (n.studentName || "Student");
+    if (n.to === "member") { const u = byId(roomizUsers(), n.userId); return (u ? u.name : "New member") + " (new member)"; }
+    const r = byId(state.outside, n.candidateId);
+    return (r ? r.handle : "Outside candidate") + " (outside candidate)";
+  }
+
+  function renderAdminNotifications() {
+    const notes = [...state.notifications].reverse();
+    const unread = state.notifications.filter(n => n.to === "team" && !n.read).length;
+    $("#team-unread").textContent = unread;
+    $("#notes-read").disabled = !unread;
+    $("#admin-notes").innerHTML = notes.length
+      ? '<ul class="note-list">' + notes.map(n =>
+          '<li class="' + (n.to === "team" && !n.read ? "unread" : "") + '"><span class="note-to" data-to="' + safe(n.to) + '">To ' + safe(recipientLabel(n)) + '</span>' +
+          '<p>' + safe(n.text) + '</p><span class="msg-time">' + safe(n.when) + '</span></li>').join("") + '</ul>'
+      : '<p class="empty-admin">No notifications yet. Tap I\'m interested on an outside candidate in 2. Your matches.</p>';
+  }
+
+  $("#notes-read").addEventListener("click", () => {
+    state.notifications.forEach(n => { if (n.to === "team") n.read = true; });
+    save();
+    renderAdminNotifications();
+  });
 
   /* ---------- Demo admin: counts and the internal-tab switch ---------- */
 
