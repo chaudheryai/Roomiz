@@ -15,9 +15,21 @@
   if (!Array.isArray(state.outsideInterest)) state.outsideInterest = interestSamples();
   state.connections ||= [];
   state.notifications ||= [];
+  state.signups ||= [];
   let pendingPackage = "";
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
   const toast = (message) => { const el = $("#toast"); el.textContent=message; el.classList.add("visible"); clearTimeout(window.roomizToastTimer); window.roomizToastTimer=setTimeout(()=>el.classList.remove("visible"),3500); };
+  // Real backend (backend.js + config.js). When config.js is empty this is
+  // off and the site behaves exactly like the browser-only demo.
+  const backend = window.RoomizBackend || { enabled: false };
+  function sendToBackend(call) {
+    if (!backend.enabled) return Promise.resolve(false);
+    return call().then(() => true).catch(err => {
+      console.warn("Roomiz backend:", err);
+      toast("Saved on this device, but the Roomiz server couldn't be reached.");
+      return false;
+    });
+  }
   const icon = (name) => '<svg class="icon"><use href="#i-'+name+'"></use></svg>';
   const safe = (s) => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tabs = $$(".demo-tab");
@@ -73,7 +85,7 @@
     const form=new FormData(e.currentTarget);
     const profile=Object.fromEntries([...form.entries()].filter(([k])=>k!=="priority"));
     profile.priority=form.getAll("priority");
-    state.profile=profile;save();renderMatches();show("matches");
+    state.profile=profile;save();sendToBackend(()=>backend.saveProfile(profile));renderMatches();show("matches");
     $("#matches-subtitle").textContent="Sample candidates ranked by your selected preferences. All names are fictional.";
     toast("Demo shortlist generated. These are fictional candidates.");
   });
@@ -95,7 +107,7 @@
       const c=(window.ROOMIZ_CANDIDATES||[]).find(x=>x.id===btn.dataset.id);
       if(!c)return;
       if(state.requests.some(x=>x.id===c.id)){toast("Already requested in this demo.");return;}
-      state.requests.push({id:c.id,name:c.name,status:"Pending (demo)",when:new Date().toLocaleString()});save();toast("Mock introduction requested for "+c.name+".");
+      state.requests.push({id:c.id,name:c.name,status:"Pending (demo)",when:new Date().toLocaleString()});save();sendToBackend(()=>backend.requestIntro(c.id,c.name));toast("Mock introduction requested for "+c.name+".");
       btn.textContent="Requested (demo)";btn.disabled=true;
     }));
     $$(".request-intro").forEach(btn=>{if(state.requests.some(x=>x.id===btn.dataset.id)){btn.textContent="Requested (demo)";btn.disabled=true;}});
@@ -103,7 +115,7 @@
   function renderAdmin(){
     $("#request-count").textContent=state.requests.length;
     $("#interest-count").textContent=state.interests.length;
-    const entries=[...state.requests.map((r,i)=>({kind:"Request",label:r.name,status:r.status,index:i})),...state.interests.map(r=>({kind:"Package interest",label:r.name,status:"Recorded (demo)"}))];
+    const entries=[...state.requests.map((r,i)=>({kind:"Request",label:r.name,status:r.status,index:i})),...state.interests.map(r=>({kind:"Package interest",label:r.name,status:"Recorded (demo)"})),...state.signups.map(s=>({kind:"Early access",label:s.name,status:(s.sent?"Sent to the Roomiz database":"Saved in this browser only")+" · "+s.when}))];
     $("#admin-list").innerHTML=entries.length ? entries.map(e=>'<div class="admin-entry"><div><strong>'+safe(e.kind)+': '+safe(e.label)+'</strong><p>'+safe(e.status)+'</p></div>'+(e.kind==="Request"?'<button class="btn btn-outline status-button" data-index="'+e.index+'">Mark reviewed</button>':"")+'</div>').join("") : '<p class="empty-admin">No demo activity yet. Complete the questionnaire and click Request Intro or preview a package.</p>';
     $$(".status-button").forEach(btn=>btn.addEventListener("click",()=>{state.requests[Number(btn.dataset.index)].status="Reviewed (demo)";save();renderAdmin();}));
     renderAdminMoves();
@@ -117,9 +129,9 @@
   $("#dialog-close").addEventListener("click",()=>$("#package-dialog").close());
   $("#dialog-cancel").addEventListener("click",()=>$("#package-dialog").close());
   $("#dialog-confirm").addEventListener("click",()=>{
-    state.interests.push({name:pendingPackage,when:new Date().toLocaleString()});save();$("#package-dialog").close();toast("Mock package interest saved. View it in Demo Admin.");
+    state.interests.push({name:pendingPackage,when:new Date().toLocaleString()});save();sendToBackend(()=>backend.packageInterest(pendingPackage));$("#package-dialog").close();toast("Mock package interest saved. View it in Demo Admin.");
   });
-  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests, package interest, move-in bookings, checklist and outside candidates on this browser?")){state={requests:[],interests:[],moves:[],checklist:{},outside:outsideSamples(),outsideInterest:interestSamples(),connections:[],notifications:[],showInternal:state.showInternal};editingMove=false;editingOutsideId=null;save();renderAdmin();renderMatches();renderMoveIn();renderOutside();toast("Demo data cleared.");}});
+  $("#reset-demo").addEventListener("click",()=>{if(confirm("Reset sample demo requests, package interest, move-in bookings, checklist and outside candidates on this browser?")){state={requests:[],interests:[],signups:[],moves:[],checklist:{},outside:outsideSamples(),outsideInterest:interestSamples(),connections:[],notifications:[],showInternal:state.showInternal};editingMove=false;editingOutsideId=null;save();renderAdmin();renderMatches();renderMoveIn();renderOutside();toast("Demo data cleared.");}});
 
   /* =====================================================================
      Move-in concierge (demo)
@@ -1481,6 +1493,52 @@
     toast(state.showInternal ? "Found elsewhere tab is now visible in this browser." : "Found elsewhere tab hidden.");
   });
   applyInternalVisibility();
+
+  /* ---------- Early access sign-up ----------
+     With the backend connected, this is how real customers get in touch:
+     the row goes to the signups table, which only staff can read. Without
+     it, the sign-up is kept in this browser only and shown in Demo admin. */
+
+  $("#signup-mode").textContent = backend.enabled
+    ? "Your details are sent securely to the Roomiz team."
+    : "Demo mode: sign-ups are saved only in this browser and sent nowhere.";
+  $("#signup-mode").classList.toggle("live", backend.enabled);
+
+  $("#signup-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.currentTarget, data = new FormData(form), note = $("#signup-note");
+    const signup = {
+      name: String(data.get("name") || "").trim(),
+      email: String(data.get("email") || "").trim(),
+      school: String(data.get("school") || "").trim(),
+      term: data.get("term"),
+      interestedIn: data.get("interestedIn"),
+      consent: data.get("consent") === "on",
+      consentText: $("#consent-text").textContent.trim()
+    };
+    if (!signup.name) { note.textContent = "Please enter your name."; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(signup.email)) { note.textContent = "Please enter a valid email."; return; }
+    if (!signup.consent) { note.textContent = "Please tick the box so we're allowed to contact you."; return; }
+    note.textContent = "";
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    let sent = false;
+    if (backend.enabled) {
+      try { await backend.signup(signup); sent = true; }
+      catch (err) {
+        console.warn("Roomiz backend:", err);
+        note.textContent = "We couldn't reach the Roomiz server. Please try again in a minute.";
+        button.disabled = false;
+        return;
+      }
+    }
+    // Only a name and a flag are kept locally; the email goes to the database only.
+    state.signups.push({ name: signup.name, sent, when: new Date().toLocaleString() });
+    save();
+    form.reset();
+    button.disabled = false;
+    toast(sent ? "Thanks! You're on the Roomiz early-access list." : "Demo sign-up saved in this browser only. View it in Demo admin.");
+  });
 
   if(state.profile)renderMatches();
 })();

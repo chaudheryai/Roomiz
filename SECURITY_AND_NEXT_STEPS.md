@@ -1,5 +1,20 @@
 # Production readiness: what this demo does *not* do
 
+## Backend prototype (Supabase), when `config.js` is filled in
+
+- **Saved:**
+  - early-access sign-ups (name, email, school, term, consent wording);
+  - questionnaire answers;
+  - intro requests;
+  - package interest.
+- **Visitors:** they use the public publishable key, which can only **insert**. Row-level security and table grants block reading, updating and deleting (tested against Postgres).
+- **Staff:** they sign in at `staff.html` with Supabase Auth and need a row in `public.staff`. A signed-in account without one sees nothing.
+- **Found elsewhere:** outside candidates are in the database too, staff-only, and must say whether the info was public or given to us.
+- **Never commit:** the `secret` / `service_role` key.
+- **Before advertising:** a privacy notice, a deletion process, spam protection and keeping the free project from pausing. See `backend/README.md`.
+
+The list below still applies to everything not covered by the backend (matching, move-in, notifications, Demo admin).
+
 ## Prototype limitations
 
 - No accounts or passwords.

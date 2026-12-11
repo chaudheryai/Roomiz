@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Roomiz | Staff</title>
+  <link rel="icon" type="image/png" href="assets/roomiz_logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="config.js"></script>
+  <script defer src="backend.js"></script>
+  <script defer src="staff.js"></script>
+</head>
+<body class="staff-page">
+  <header class="staff-header"><div class="container staff-header-row">
+    <a class="brand" href="index.html"><img class="brand-mark small" src="assets/roomiz_logo.png" alt="" />Roomiz staff</a>
+    <span id="staff-who" class="staff-who"></span>
+    <button id="staff-signout" class="btn btn-outline hidden" type="button">Sign out</button>
+  </div></header>
+
+  <main class="container staff-main">
+    <p id="staff-offline" class="staff-notice hidden">The backend isn't connected yet. Fill in <code>config.js</code> as described in <code>backend/README.md</code>, then reload this page.</p>
+
+    <form id="staff-login" class="staff-card staff-login hidden" novalidate>
+      <h1>Staff sign-in</h1>
+      <p>Only team members added to the <code>staff</code> table can see customer data.</p>
+      <label class="field">Email<input name="email" type="email" autocomplete="username" required /></label>
+      <label class="field">Password<input name="password" type="password" autocomplete="current-password" required /></label>
+      <p id="staff-login-note" class="form-note" aria-live="polite"></p>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+    </form>
+
+    <div id="staff-app" class="hidden">
+      <div class="staff-tabs" role="tablist">
+        <button class="staff-tab active" data-table="signups" type="button">Early access</button>
+        <button class="staff-tab" data-table="intro_requests" type="button">Intro requests</button>
+        <button class="staff-tab" data-table="package_interest" type="button">Package interest</button>
+        <button class="staff-tab" data-table="profiles" type="button">Questionnaires</button>
+        <button class="staff-tab" data-table="outside_candidates" type="button">Found elsewhere</button>
+        <button id="staff-refresh" class="btn btn-outline staff-refresh" type="button">Refresh</button>
+      </div>
+      <p id="staff-status" class="staff-status" aria-live="polite"></p>
+      <form id="outside-new" class="staff-card staff-outside-form hidden" novalidate>
+        <h2>Add an outside candidate</h2>
+        <p class="staff-hint">Only what they posted publicly or told us directly. No phone numbers, emails, photos or sensitive details.</p>
+        <label class="field">Name or handle<input name="handle" maxlength="100" required /></label>
+        <label class="field">Source<select name="source"><option>Admitted-student group</option><option>Reddit</option><option>Facebook</option><option>Candidate pool</option><option>Other</option></select></label>
+        <label class="field">Link to post or profile<input name="link" type="url" maxlength="500" placeholder="https://" /></label>
+        <label class="field">Where the info came from<select name="info_basis" required><option value="">Choose…</option><option value="public">Posted publicly</option><option value="given">Shared with us directly</option></select></label>
+        <label class="field">School<input name="school" maxlength="100" /></label>
+        <label class="field">Move-in date<input name="move_in" type="date" /></label>
+        <label class="field">Max rent ($/month)<input name="budget" type="number" min="0" max="10000" /></label>
+        <label class="field">Housing<select name="housing"><option value="">Unknown</option><option value="dorm">Residence hall</option><option value="apartment">Apartment</option><option value="either">Either</option></select></label>
+        <label class="field staff-wide">Notes<input name="notes" maxlength="2000" /></label>
+        <p id="outside-note" class="form-note"></p>
+        <button class="btn btn-primary" type="submit">Save candidate</button>
+      </form>
+      <div id="staff-list" class="staff-list"></div>
+    </div>
+  </main>
+</body>
+</html>

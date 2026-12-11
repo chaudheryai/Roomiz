@@ -17,6 +17,16 @@ A polished **static, interactive roommate concierge prototype** designed for a U
 
 The prototype deliberately uses **localStorage**, so records stay in that browser and can be cleared with **Reset demo data** (which also clears move-in bookings and the checklist). Other teammates, browser sessions, or devices will **not** see the same requests.
 
+## Real database (optional)
+
+The site can save real customers to a database, while staying on GitHub Pages.
+- **What it saves:** early-access sign-ups (name, email, consent), questionnaire answers, intro requests and package interest.
+- **Where:** a hosted [Supabase](https://supabase.com) database.
+- **Who sees it:** staff, by signing in at `staff.html`. The staff page also holds internal *Found elsewhere* records.
+- **Rules:** visitors can only add rows, never read them, and the database enforces that with row-level security.
+
+To turn it on, run `backend/schema.sql` in Supabase and fill in `config.js`. Step-by-step instructions are in [`backend/README.md`](backend/README.md). While `config.js` is empty, the site stays a pure demo and the **Early access** box says so.
+
 ## Put it on GitHub Pages (no backend, no build)
 
 1. Sign in to [GitHub](https://github.com/) and use the existing `chaudheryai/Roomiz` repository. Choose **Public** if using GitHub Pages on a free personal account.
@@ -36,6 +46,13 @@ roomiz-github-starter/
 ├── styles.css               # Responsive design / brand styling
 ├── data.js                  # Fictional candidate dataset
 ├── app.js                   # Match scoring, intro requests, package interest, move-in concierge, local admin
+├── config.js                # Supabase URL + publishable key (empty = demo mode)
+├── backend.js               # Small fetch-based connector to Supabase (no libraries)
+├── staff.html / staff.js    # Staff sign-in and customer list (needs the backend)
+├── backend/
+│   ├── schema.sql           # Tables + row-level security; run once in Supabase
+│   └── README.md            # Backend setup guide
+├── tests/                   # Automated tests (npm test); see tests/README.md
 ├── assets/
 │   ├── favicon.svg
 │   └── roomiz_logo.png      # Logo (header, demo panel, footer, favicon)
@@ -92,7 +109,7 @@ See `CONTRIBUTING.md` for suggested roles and conventions.
 
 ## Next step: moving from demo to actual service
 
-GitHub Pages serves static files. **Do not use this prototype to collect real student IDs, contact information, payments or sensitive preferences.** A real product needs a secure backend, authentication, real consent checks, protected data storage, staff permissions, payment processing, operational workflows, and a privacy policy. See `SECURITY_AND_NEXT_STEPS.md`.
+GitHub Pages serves static files. With the Supabase backend connected, the **Early access** form can collect names and emails with consent. Only staff can read them. **Never collect student IDs, payments or sensitive details.** A full product still needs student logins, authentication, real consent checks, protected data storage, staff permissions, payment processing, operational workflows, and a privacy policy. See `SECURITY_AND_NEXT_STEPS.md`.
 
 ## Attribution and context
 

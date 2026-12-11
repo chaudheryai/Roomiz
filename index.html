@@ -9,6 +9,8 @@
   <link rel="icon" type="image/png" href="assets/roomiz_logo.png" />
   <link rel="apple-touch-icon" href="assets/roomiz_logo.png" />
   <link rel="stylesheet" href="styles.css" />
+  <script defer src="config.js"></script>
+  <script defer src="backend.js"></script>
   <script defer src="data.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -142,10 +144,24 @@
       </div>
     </div></section>
 
+    <section class="section signup-section" id="early-access"><div class="container signup-inner">
+      <div class="signup-copy"><span class="kicker">EARLY ACCESS</span><h2>Want Roomiz for your move-in?</h2><p>Leave your name and email and we'll reach out when matching opens. We only use this to contact you about Roomiz, and you can ask us to delete it any time.</p><p class="signup-mode" id="signup-mode"></p></div>
+      <form id="signup-form" class="signup-form" novalidate>
+        <label class="field">Full name<input name="name" type="text" maxlength="100" autocomplete="name" required /></label>
+        <label class="field">Email<input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
+        <label class="field">School<input name="school" type="text" maxlength="100" value="UC Riverside" /></label>
+        <label class="field">Move-in term<select name="term"><option value="Winter 2027">Winter 2027</option><option value="Spring 2027">Spring 2027</option><option value="Fall 2027" selected>Fall 2027</option><option value="Other">Other</option></select></label>
+        <label class="field">Interested in<select name="interestedIn"><option value="match">Roommate Match</option><option value="match_movein">Match + Move-In</option><option value="unsure" selected>Not sure yet</option></select></label>
+        <label class="signup-consent"><input name="consent" type="checkbox" required /><span id="consent-text">I agree that Roomiz can store my name and email and contact me about its roommate service. I can ask for my information to be deleted at any time.</span></label>
+        <p id="signup-note" class="form-note" aria-live="polite"></p>
+        <button class="btn btn-primary" type="submit">Join early access <svg class="icon"><use href="#i-arrow"/></svg></button>
+      </form>
+    </div></section>
+
     <section class="section closing-section"><div class="container closing-inner"><div><span class="kicker">OUR APPROACH</span><h2>Room right. Start strong.</h2><p>From the search to the introduction, our proposed service helps students spend less time scrolling and more time preparing for college.</p></div><a href="#demo" class="btn btn-primary">Explore the demo <svg class="icon"><use href="#i-arrow"/></svg></a></div></section>
   </main>
 
-  <footer class="site-footer"><div class="container footer-row"><span class="brand footer-brand"><img class="brand-mark small" src="assets/roomiz_logo.png" alt="" />Roomiz</span><span>Student-built investor prototype · Not affiliated with or endorsed by UC Riverside</span><span>© 2026 Roomiz demo</span></div></footer>
+  <footer class="site-footer"><div class="container footer-row"><span class="brand footer-brand"><img class="brand-mark small" src="assets/roomiz_logo.png" alt="" />Roomiz</span><span>Student-built investor prototype · Not affiliated with or endorsed by UC Riverside</span><span>© 2026 Roomiz demo · <a class="footer-link" href="staff.html">Staff sign-in</a></span></div></footer>
 
   <dialog id="package-dialog" class="package-dialog" aria-labelledby="dialog-heading"><div class="dialog-inner"><button class="dialog-x" id="dialog-close" aria-label="Close dialog">×</button><span class="kicker">DEMO ONLY</span><h2 id="dialog-heading">Package interest</h2><p id="dialog-description"></p><p class="dialog-notice">This will add a sample interest record to your browser's local demo admin view. No payment or message will be sent.</p><div class="dialog-actions"><button id="dialog-cancel" class="btn btn-outline">Cancel</button><button id="dialog-confirm" class="btn btn-primary">Record demo interest</button></div></div></dialog>
   <dialog id="link-dialog" class="package-dialog" aria-labelledby="link-heading"><div class="dialog-inner"><button class="dialog-x" id="link-close" aria-label="Close dialog">×</button><span class="kicker">INTERNAL</span><h2 id="link-heading">Link to a Roomiz account</h2><p id="link-description"></p><label class="field">Roomiz account<select id="link-user"></select></label><p class="dialog-notice">Their Roomiz profile becomes the main record. This outside record leaves Found elsewhere and is kept only as a note of where we found them, so the person never shows up twice. Records with the same link or handle are merged too.</p><div class="dialog-actions"><button id="link-cancel" class="btn btn-outline">Cancel</button><button id="link-confirm" class="btn btn-primary">Link and merge</button></div></div></dialog>

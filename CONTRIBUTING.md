@@ -19,6 +19,10 @@ These are **proposed tasks** for organizing a student project.
 5. Have one other teammate review it before merging.
 6. The live GitHub Pages site updates after the commit to `main` is published.
 
+## Automated tests
+
+Before opening a pull request, run `cd tests && npm install && npm test`. The suite takes about 5 seconds and needs Node.js and Chrome; see `tests/README.md`. It covers most of the checklist below automatically.
+
 ## Testing checklist
 
 - Landing page works on desktop and phone.
@@ -32,5 +36,9 @@ These are **proposed tasks** for organizing a student project.
 - Found elsewhere tab shows next to Your matches (can be hidden in Demo admin); outside cards look different from Roomiz profiles.
 - Outside candidates with missing lifestyle answers show a limited (~) or "Not enough info" score.
 - Linking an outside candidate to a Roomiz account moves it to the linked group; Unlink brings it back.
+- With `config.js` empty, the Early access box says "Demo mode" and a sign-up appears in Demo admin.
+- With the backend connected, a sign-up appears on `staff.html` after signing in; a private window without signing in sees no data.
+
+**Never commit the Supabase `secret` / `service_role` key.** The publishable key in `config.js` is fine to commit.
 
 **Never upload real student data or IDs into `data.js` or a GitHub repository.**
